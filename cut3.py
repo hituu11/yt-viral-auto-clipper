@@ -259,6 +259,17 @@ bg_tracks = [os.path.join("bg_music", f) for f in os.listdir("bg_music") if f.lo
 
 batch_id, used_hooks, used_sfx = int(time.time()) % 10000, [], []
 os.makedirs("tmp_png", exist_ok=True)
+def render_watermark(out_png, text="@Hituu"):
+    font = get_font(28, "/System/Library/Fonts/HelveticaNeue.ttc")
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    tw, th_b = dummy.textbbox((0, 0), text, font=font)[2:4]
+    img = Image.new("RGBA", (tw + 24, th_b + 16), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.text((13, 9), text, font=font, fill=(0, 0, 0, 140))
+    draw.text((12, 8), text, font=font, fill=(255, 255, 255, 165))
+    img.save(out_png)
+wm_png = "tmp_png/watermark.png"
+render_watermark(wm_png, "@Hituu")
 
 for i, c in enumerate(clips, 1):
     th = THEMES[(i - 1) % len(THEMES)]
@@ -291,9 +302,9 @@ for i, c in enumerate(clips, 1):
         "-ss", str(round(teaser_start, 2)), "-t", str(TEASER_LEN), "-i", src,
         "-ss", str(c["start"]), "-to", str(c["end"]), "-i", src,
         "-i", sfx,
-        "-i", hook_png
+        "-i", hook_png, "-i", wm_png
     ]
-    next_inp = 4
+    next_inp = 5
     bg_inp = None
     if bg_tracks:
         bg_inp = next_inp
@@ -310,7 +321,7 @@ for i, c in enumerate(clips, 1):
         "[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.08:saturation=1.16,vignette=PI/5,fade=t=in:st=0:d=0.20:color=white[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
-        "[v0][3:v]overlay=(W-w)/2:210[v1]"
+        "[v0][3:v]overlay=(W-w)/2:210[v_hk];[v_hk][4:v]overlay=36:54[v1]"
     )
     last_v = "v1"
     for idx_c, (cs, ce, ctxt) in enumerate(cap_items, 1):
