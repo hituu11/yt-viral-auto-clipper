@@ -180,6 +180,31 @@ def match_reaction_sfx(subs, start, end, meme_files):
                 matched = next((f for f in meme_files if os.path.basename(f).lower() in fname.lower() or fname.lower() in os.path.basename(f).lower()), None)
                 if matched: return matched, sec
         except Exception: pass
+    cues = [
+        ("boom", ["what", "no way", "crazy", "insane", "never", "unbelievable"]),
+        ("nani", ["impossible", "how", "wait what", "excuse me"]),
+        ("damage", ["hurt", "roast", "burn", "destroyed", "ouch"]),
+        ("wasted", ["died", "dead", "ruined", "over", "done for"]),
+        ("bruh", ["bruh", "seriously", "really", "why", "dumb"]),
+        ("error", ["mistake", "wrong", "glitch", "broken", "fail"]),
+        ("sus", ["weird", "secret", "lying", "hiding", "sus", "suspicious"]),
+        ("rizz", ["smooth", "handsome", "pretty", "date", "love", "charm"]),
+        ("cash", ["money", "dollar", "rich", "million", "expensive", "buy", "pay"]),
+        ("violin", ["sad", "lost", "rip", "sorry", "cry"]),
+        ("wow", ["amazing", "incredible", "best", "genius", "wow"]),
+        ("laugh", ["haha", "funny", "lol", "joke", "kidding"]),
+        ("ba_dum", ["pun", "dad joke", "comedian"]),
+        ("ding", ["idea", "smart", "figured", "answer", "brain"]),
+        ("victory", ["won", "winner", "champion", "finally", "success"]),
+    ]
+    for t1, t2, txt in subs:
+        if t2 >= start and t1 <= end:
+            low = txt.lower()
+            for key, words in cues:
+                if any(w in low for w in words):
+                    mfile = next((f for f in meme_files if key in os.path.basename(f).lower()), None)
+                    if mfile:
+                        return mfile, round(max(2.0, min(float(end - start - 2.0), t1 - start)), 1)
     return random.choice(meme_files), float(random.randint(5, max(6, int((end - start) * 0.7))))
 
 def render_badge(text, fg, bg, font_size, max_w, out_png, font_path=None, boxed=True, hi_fg=None):
@@ -293,7 +318,8 @@ for i, c in enumerate(clips, 1):
     else:
         fc += f";[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[stitched_a][sfx]amix=inputs=2:duration=first:normalize=0[a]"
 
-    out = f"clip_{batch_id}_{i}_{th['name']}.mp4"
+    os.makedirs(os.path.expanduser("~/Desktop/Viral_Clips"), exist_ok=True)
+    out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
