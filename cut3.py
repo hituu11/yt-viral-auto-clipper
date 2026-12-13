@@ -297,7 +297,13 @@ for i, c in enumerate(clips, 1):
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
-if IS_LIVE and os.path.exists(src):
-    os.remove(src)
-    print(f"Cleaned up temporary live recording: {src}")
+import shutil
+for f in os.listdir("."):
+    if f.startswith("source_") and f.endswith(".mp4"):
+        os.remove(f)
+        print(f"Cleaned up downloaded source file: {f}")
+    elif f.startswith("subs") and f.endswith(".srt"):
+        os.remove(f)
+if os.path.exists("tmp_png"):
+    shutil.rmtree("tmp_png", ignore_errors=True)
 print(f"Done! {len(clips)} high-retention clips saved in ~/yt_clipper/ (Batch #{batch_id})")
