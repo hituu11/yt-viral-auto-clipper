@@ -171,7 +171,7 @@ btn_row.pack(pady=(14, 0))
 tk.Button(btn_row, text="Cancel", width=10, command=root.destroy).pack(side="left", padx=8)
 tk.Button(btn_row, text="Start Clipping", width=14, command=start_clipping).pack(side="right", padx=8)
 
-tk.Label(frame_setup, text="by Hituu11", font=("Helvetica", 9, "italic"), fg="#64748B").place(relx=1.0, rely=1.0, anchor="se")
+tk.Label(frame_setup, text="by Hituu11", font=("Helvetica", 9, "italic"), fg="#FFE600").place(relx=1.0, rely=1.0, anchor="se")
 
 
 
