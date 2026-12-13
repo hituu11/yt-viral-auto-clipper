@@ -1,31 +1,126 @@
 import os, sys, subprocess
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
 
-subprocess.Popen(["osascript", "-e", "tell application \"YT Clipper\" to quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 os.chdir(os.path.expanduser("~/yt_clipper"))
-with open("progress.txt", "w") as f:
-    f.write("5|Starting clipper...")
 
-cmd = ["./venv/bin/python", "cut3.py"] + sys.argv[1:]
-log_f = open("run.log", "w")
-proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
+root = tk.Tk()
+root.title("YT Clip Auto Maker")
+root.geometry("460x340")
+root.resizable(False, False)
+root.attributes("-topmost", True)
+root.eval('tk::PlaceWindow . center')
 
-try:
-    import tkinter as tk
-    from tkinter import ttk
-    root = tk.Tk()
-    root.title("YT Clipper")
-    root.geometry("420x135")
-    root.resizable(False, False)
-    root.attributes("-topmost", True)
+frame_setup = tk.Frame(root, padx=24, pady=18)
+frame_setup.pack(fill="both", expand=True)
+
+tk.Label(frame_setup, text="YT Viral Auto-Clipper", font=("Helvetica", 16, "bold")).pack(pady=(0, 12))
+
+row1 = tk.Frame(frame_setup)
+row1.pack(fill="x", pady=5)
+tk.Label(row1, text="Source Type:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+mode_var = tk.StringVar(value="YouTube Video Link")
+mode_cb = ttk.Combobox(row1, textvariable=mode_var, values=["YouTube Video Link", "YouTube Live Stream", "Local Video File"], state="readonly", width=24)
+mode_cb.pack(side="right")
+
+row_url = tk.Frame(frame_setup)
+row_url.pack(fill="x", pady=5)
+lbl_url = tk.Label(row_url, text="YouTube URL:", width=14, anchor="w", font=("Helvetica", 12))
+lbl_url.pack(side="left")
+url_var = tk.StringVar()
+entry_url = tk.Entry(row_url, textvariable=url_var, width=26)
+entry_url.pack(side="right")
+
+def browse_file():
+    f = filedialog.askopenfilename(initialdir=os.path.expanduser("~/Downloads"), filetypes=[("Video Files", "*.mp4 *.mov *.mkv *.webm"), ("All Files", "*.*")])
+    if f:
+        url_var.set(f)
+
+btn_browse = tk.Button(row_url, text="Browse...", command=browse_file)
+
+row_live = tk.Frame(frame_setup)
+tk.Label(row_live, text="Live History:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+live_var = tk.StringVar(value="60 Mins (1 Hour)")
+ttk.Combobox(row_live, textvariable=live_var, values=["30 Mins (Recent)", "60 Mins (1 Hour)", "120 Mins (2 Hours)"], state="readonly", width=24).pack(side="right")
+
+def on_mode_change(event=None):
+    m = mode_var.get()
+    row_live.pack_forget()
+    btn_browse.pack_forget()
+    entry_url.pack_forget()
+    if m == "Local Video File":
+        lbl_url.config(text="Local Video:")
+        btn_browse.pack(side="right", padx=(4, 0))
+        entry_url.config(width=17)
+        entry_url.pack(side="right")
+    elif m == "YouTube Live Stream":
+        lbl_url.config(text="Stream URL:")
+        entry_url.config(width=26)
+        entry_url.pack(side="right")
+        row_live.pack(fill="x", pady=5, after=row_url)
+    else:
+        lbl_url.config(text="YouTube URL:")
+        entry_url.config(width=26)
+        entry_url.pack(side="right")
+
+mode_cb.bind("<<ComboboxSelected>>", on_mode_change)
+
+row_cnt = tk.Frame(frame_setup)
+row_cnt.pack(fill="x", pady=5)
+tk.Label(row_cnt, text="Number of Clips:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+cnt_var = tk.StringVar(value="3 Clips")
+ttk.Combobox(row_cnt, textvariable=cnt_var, values=["1 Clip", "3 Clips", "5 Clips"], state="readonly", width=24).pack(side="right")
+
+row_dur = tk.Frame(frame_setup)
+row_dur.pack(fill="x", pady=5)
+tk.Label(row_dur, text="Clip Length:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+dur_var = tk.StringVar(value="60 Seconds (1 Min)")
+dur_cb = ttk.Combobox(row_dur, textvariable=dur_var, values=["30 Seconds", "60 Seconds (1 Min)", "90 Seconds (1.5 Min)", "120 Seconds (2 Min)", "Custom Seconds..."], state="readonly", width=24)
+dur_cb.pack(side="right")
+
+row_cust = tk.Frame(frame_setup)
+tk.Label(row_cust, text="Custom Seconds:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+cust_var = tk.StringVar(value="45")
+tk.Entry(row_cust, textvariable=cust_var, width=26).pack(side="right")
+
+def on_dur_change(event=None):
+    if dur_var.get().startswith("Custom"):
+        row_cust.pack(fill="x", pady=5, after=row_dur)
+    else:
+        row_cust.pack_forget()
+
+dur_cb.bind("<<ComboboxSelected>>", on_dur_change)
+
+def start_clipping():
+    src = url_var.get().strip()
+    if not src:
+        messagebox.showwarning("Missing Input", "Please paste a link or select a local video file first.")
+        return
+    num_clips = cnt_var.get().split()[0]
+    if dur_var.get().startswith("Custom"):
+        target_sec = cust_var.get().strip() or "60"
+    else:
+        target_sec = dur_var.get().split()[0]
+    live_flag = f"live:{live_var.get().split()[0]}" if mode_var.get() == "YouTube Live Stream" else "vod"
+
+    frame_setup.destroy()
+    root.geometry("420x140")
     root.eval('tk::PlaceWindow . center')
 
-    tk.Label(root, text="Processing Your Clips...", font=("Helvetica", 14, "bold")).pack(pady=(14, 6))
+    with open("progress.txt", "w") as f:
+        f.write("5|Starting clipper...")
+
+    tk.Label(root, text="Processing Your Clips...", font=("Helvetica", 14, "bold")).pack(pady=(16, 6))
     bar = ttk.Progressbar(root, orient="horizontal", length=360, mode="determinate", maximum=100)
     bar.pack(pady=4)
     lbl_status = tk.Label(root, text="Starting... (5%)", font=("Helvetica", 11))
     lbl_status.pack(pady=(4, 10))
 
+    cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag]
+    log_f = open("run.log", "w")
+    proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
     state = {"shown": 5}
+
     def poll():
         target_pct, msg = 5, "Working..."
         try:
@@ -43,17 +138,29 @@ try:
         clean_msg = msg.split("(")[0].strip()
         bar["value"] = cur
         lbl_status.config(text=f"{clean_msg}... ({cur}%)")
+
         if proc.poll() is not None:
+            log_f.close()
             bar["value"] = 100
             lbl_status.config(text="Done! (100%)")
-            root.after(400, root.destroy)
+            root.update()
+            root.destroy()
+            if (proc.returncode or 0) == 0:
+                subprocess.run(["osascript", "-e", f'display notification "{num_clips} clip(s) saved to Desktop/Viral_Clips!" with title "YT Clipper Done" sound name "Glass"'])
+                res = subprocess.run(["osascript", "-e", f'button returned of (display dialog "✅ {num_clips} new clip(s) saved to Desktop/Viral_Clips" with title "YT Clipper Ready" buttons {{"Close", "Open Folder"}} default button "Open Folder")'], capture_output=True, text=True)
+                if "Open Folder" in res.stdout:
+                    subprocess.run(["bash", "-c", 'cd ~/Desktop/Viral_Clips && open -R "$(ls -t clip_*.mp4 | head -n 1)"'])
+            else:
+                err = subprocess.check_output(["tail", "-n", "8", "run.log"], text=True).replace('"', "'")
+                subprocess.run(["osascript", "-e", f'display dialog "Clipper stopped early:\n\n{err}" with title "YT Clipper Log" buttons {{"Close"}} default button "Close"'])
             return
         root.after(400, poll)
 
     root.after(200, poll)
-    root.mainloop()
-except Exception:
-    proc.wait()
 
-log_f.close()
-sys.exit(proc.returncode or 0)
+btn_row = tk.Frame(frame_setup)
+btn_row.pack(pady=(14, 0))
+tk.Button(btn_row, text="Cancel", width=10, command=root.destroy).pack(side="left", padx=8)
+tk.Button(btn_row, text="Start Clipping", width=14, command=start_clipping).pack(side="right", padx=8)
+
+root.mainloop()
