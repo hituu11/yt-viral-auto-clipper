@@ -247,7 +247,7 @@ for i, c in enumerate(clips, 1):
         chunks = [" ".join(words[j:j+3]) for j in range(0, len(words), 3)]
         step = (s2 - s1) / max(1, len(chunks))
         for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
-    cap_items = cap_items[:140]
+    cap_items = cap_items[:220]
 
     inputs = [
         "-ss", str(round(teaser_start, 2)), "-t", str(TEASER_LEN), "-i", src,

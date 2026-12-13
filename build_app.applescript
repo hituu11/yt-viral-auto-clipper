@@ -13,7 +13,7 @@ if modeChoice is not false then
         set clipChoice to choose from list {"1 Clip", "3 Clips", "5 Clips"} with title "YT Clip Auto Maker" with prompt "How many unique clips do you want?" default items {"3 Clips"}
         if clipChoice is not false then
             set numClips to word 1 of (item 1 of clipChoice)
-            set durChoice to choose from list {"30 Seconds", "60 Seconds (1 Min)", "90 Seconds (1.5 Min)", "Custom Seconds..."} with title "YT Clip Auto Maker" with prompt "Choose clip length:" default items {"60 Seconds (1 Min)"}
+            set durChoice to choose from list {"30 Seconds", "60 Seconds (1 Min)", "90 Seconds (1.5 Min)", "120 Seconds (2 Min)", "Custom Seconds..."} with title "YT Clip Auto Maker" with prompt "Choose clip length:" default items {"60 Seconds (1 Min)"}
             if durChoice is not false then
                 set pickedDur to item 1 of durChoice
                 if pickedDur starts with "Custom" then
