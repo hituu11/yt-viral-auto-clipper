@@ -5,9 +5,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 source_arg = sys.argv[1].strip() if len(sys.argv) > 1 else input("Paste YouTube link or local video path: ").strip()
 CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
-TARGET_DUR = int(sys.argv[3]) if (len(sys.argv) > 3 and sys.argv[3].isdigit()) else 45
+TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 IS_LIVE = ("live" in sys.argv[1:])
-TARGET_DUR = int(sys.argv[4]) if len(sys.argv) > 4 else 45
+TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
 is_local = os.path.exists(os.path.expanduser(source_arg))
