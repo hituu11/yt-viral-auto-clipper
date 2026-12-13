@@ -1,3 +1,5 @@
+import platform
+IS_MAC = (platform.system() == "Darwin")
 import os, re, sys, json, time, random, hashlib, subprocess, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
@@ -116,7 +118,15 @@ random.shuffle(THEMES)
 
 def get_font(size, font_path=None):
     if font_path and os.path.exists(font_path): return ImageFont.truetype(font_path, size)
-    for p in ["/System/Library/Fonts/Supplemental/Arial Black.ttf", "/System/Library/Fonts/Helvetica.ttc"]:
+    candidates = [
+        "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+        "C:\\Windows\\Fonts\\impact.ttf",
+        "C:\\Windows\\Fonts\\ariblk.ttf",
+        "C:\\Windows\\Fonts\\arialbd.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ]
+    for p in candidates:
         if os.path.exists(p): return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
@@ -280,6 +290,6 @@ for i, c in enumerate(clips, 1):
 
     out = f"clip_{batch_id}_{i}_{th['name']}.mp4"
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
-    subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox", "-b:v", "5M", "-c:a", "aac", out], check=True)
+    subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
 print(f"Done! {len(clips)} high-retention clips saved in ~/yt_clipper/ (Batch #{batch_id})")
