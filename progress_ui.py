@@ -24,17 +24,24 @@ try:
     lbl_status = tk.Label(root, text="Starting... (5%)", font=("Helvetica", 11))
     lbl_status.pack(pady=(4, 10))
 
+    state = {"shown": 5}
     def poll():
-        pct, msg = 5, "Working..."
+        target_pct, msg = 5, "Working..."
         try:
             raw = open("progress.txt").read().strip()
             if "|" in raw:
                 p_str, msg = raw.split("|", 1)
-                pct = int(p_str)
+                target_pct = int(p_str)
         except Exception:
             pass
-        bar["value"] = pct
-        lbl_status.config(text=f"{msg} ({pct}%)")
+        if target_pct > state["shown"]:
+            state["shown"] = target_pct
+        elif state["shown"] >= 40 and state["shown"] < 98:
+            state["shown"] += 1
+        cur = state["shown"]
+        clean_msg = msg.split("(")[0].strip()
+        bar["value"] = cur
+        lbl_status.config(text=f"{clean_msg}... ({cur}%)")
         if proc.poll() is not None:
             bar["value"] = 100
             lbl_status.config(text="Done! (100%)")
