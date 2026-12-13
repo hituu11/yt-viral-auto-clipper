@@ -23,20 +23,32 @@ mode_var = tk.StringVar(value="YouTube Video Link")
 mode_cb = ttk.Combobox(row1, textvariable=mode_var, values=["YouTube Video Link", "YouTube Live Stream", "Local Video File"], state="readonly", width=24)
 mode_cb.pack(side="right")
 
-row_url = tk.Frame(frame_setup)
-row_url.pack(fill="x", pady=5)
-lbl_url = tk.Label(row_url, text="YouTube URL:", width=14, anchor="w", font=("Helvetica", 12))
+row_url = tk.Frame(frame_setup, pady=4)
+row_url.pack(fill="x", pady=6)
+lbl_url = tk.Label(row_url, text="YouTube URL:", width=13, anchor="w", font=("Helvetica", 12, "bold"))
 lbl_url.pack(side="left")
 url_var = tk.StringVar()
-entry_url = tk.Entry(row_url, textvariable=url_var, width=26)
-entry_url.pack(side="right")
+entry_box = tk.Frame(row_url, bg="#3B82F6", padx=2, pady=2)
+entry_box.pack(side="right", fill="x", expand=True)
+entry_url = tk.Entry(entry_box, textvariable=url_var, font=("Helvetica", 12), bg="#1E293B", fg="#FFFFFF", insertbackground="#38BDF8", relief="flat", bd=5)
+entry_url.pack(side="left", fill="x", expand=True)
+entry_url.focus_set()
+
+def paste_clip():
+    try:
+        url_var.set(root.clipboard_get().strip())
+    except Exception:
+        pass
+
+btn_paste = tk.Button(entry_box, text="Paste", font=("Helvetica", 10, "bold"), command=paste_clip)
+btn_paste.pack(side="right", padx=(2, 2))
 
 def browse_file():
     f = filedialog.askopenfilename(initialdir=os.path.expanduser("~/Downloads"), filetypes=[("Video Files", "*.mp4 *.mov *.mkv *.webm"), ("All Files", "*.*")])
     if f:
         url_var.set(f)
 
-btn_browse = tk.Button(row_url, text="Browse...", command=browse_file)
+btn_browse = tk.Button(entry_box, text="Browse", font=("Helvetica", 10, "bold"), command=browse_file)
 
 row_live = tk.Frame(frame_setup)
 tk.Label(row_live, text="Live History:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
@@ -47,21 +59,17 @@ def on_mode_change(event=None):
     m = mode_var.get()
     row_live.pack_forget()
     btn_browse.pack_forget()
-    entry_url.pack_forget()
+    btn_paste.pack_forget()
     if m == "Local Video File":
         lbl_url.config(text="Local Video:")
-        btn_browse.pack(side="right", padx=(4, 0))
-        entry_url.config(width=17)
-        entry_url.pack(side="right")
+        btn_browse.pack(side="right", padx=(2, 2))
     elif m == "YouTube Live Stream":
         lbl_url.config(text="Stream URL:")
-        entry_url.config(width=26)
-        entry_url.pack(side="right")
+        btn_paste.pack(side="right", padx=(2, 2))
         row_live.pack(fill="x", pady=5, after=row_url)
     else:
         lbl_url.config(text="YouTube URL:")
-        entry_url.config(width=26)
-        entry_url.pack(side="right")
+        btn_paste.pack(side="right", padx=(2, 2))
 
 mode_cb.bind("<<ComboboxSelected>>", on_mode_change)
 
