@@ -1,11 +1,12 @@
 #!/bin/bash
 set -e
 mkdir -p ~/yt_clipper/memes ~/yt_clipper/bg_music
-cp cut3.py ~/yt_clipper/
+cp cut3.py download_memes.py ~/yt_clipper/
 cd ~/yt_clipper
 python3 -m venv venv
 ./venv/bin/pip install --upgrade pip
 ./venv/bin/pip install -r "$OLDPWD/requirements.txt"
+./venv/bin/python download_memes.py
 
 osacompile -o ~/Desktop/"YT Clipper.app" -e '
 set modeChoice to choose from list {"1. YouTube Video Link", "2. YouTube Live Stream", "3. Local Video File (Downloads)"} with title "YT Clip Auto Maker" with prompt "Choose your video source:" default items {"1. YouTube Video Link"}
