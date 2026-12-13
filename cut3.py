@@ -10,6 +10,13 @@ IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
+def set_progress(pct, msg):
+    try:
+        with open("progress.txt", "w") as pf:
+            pf.write(f"{pct}|{msg}")
+    except Exception:
+        pass
+set_progress(5, "Starting clipper...")
 is_local = os.path.exists(os.path.expanduser(source_arg))
 
 def parse_srt(path):
@@ -25,6 +32,7 @@ def parse_srt(path):
     return entries
 
 def transcribe_local(video_path):
+    set_progress(35, "Transcribing voice with Whisper...")
     print("Transcribing voice with Whisper (tiny)...")
     import whisper
     model = whisper.load_model("tiny")
@@ -51,6 +59,7 @@ elif IS_LIVE:
     duration = int(dur)
     all_subs = transcribe_local(src)
 else:
+    set_progress(15, "Fetching video info & captions...")
     print("1. Fetching YouTube video info & English captions...")
     try:
         info = json.loads(subprocess.check_output(["yt-dlp", "-J", "--no-playlist", source_arg], text=True))
@@ -68,6 +77,7 @@ else:
     src = f"source_{vid_id}.mp4"
     if os.path.exists("source.mp4") and not os.path.exists(src): os.rename("source.mp4", src)
     if not os.path.exists(src):
+        set_progress(30, "Downloading source video...")
         print("2. Downloading source video...")
         subprocess.run(["yt-dlp", "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]", "-o", src, source_arg], check=True)
     if not all_subs:
@@ -320,6 +330,7 @@ for i, c in enumerate(clips, 1):
 
     os.makedirs(os.path.expanduser("~/Desktop/Viral_Clips"), exist_ok=True)
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
+    set_progress(40 + int((i - 1) * (50 / max(1, len(clips)))), f"Rendering Clip {i}/{len(clips)} ({int(40 + (i - 1) * (50 / max(1, len(clips))))}%)...")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
@@ -332,4 +343,5 @@ for f in os.listdir("."):
         os.remove(f)
 if os.path.exists("tmp_png"):
     shutil.rmtree("tmp_png", ignore_errors=True)
+set_progress(100, "All clips finished!")
 print(f"Done! {len(clips)} high-retention clips saved in ~/yt_clipper/ (Batch #{batch_id})")

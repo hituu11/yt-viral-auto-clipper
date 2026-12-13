@@ -26,13 +26,39 @@ if modeChoice is not false then
                 else
                     set targetSec to word 1 of pickedDur
                 end if
-                display notification "Generating " & numClips & " clip(s) (~" & targetSec & "s each)... Please wait." with title "YT Clipper Started"
-                set pyOut to do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/yt_clipper && ./venv/bin/python cut3.py " & quoted form of videoInput & " " & numClips & " " & targetSec & " " & liveFlag
-                set summaryLine to do shell script "echo " & quoted form of pyOut & " | grep \"Done!\" | tail -n 1"
-                set latestFiles to do shell script "cd ~/yt_clipper && ls -t clip_*.mp4 | head -n " & numClips
+
+                set progress total steps to 100
+                set progress completed steps to 5
+                set progress description to "YT Clipper Processing (" & numClips & " clips)"
+                set progress additional description to "Starting... 5%"
+
+                do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/yt_clipper && echo '5|Starting...' > progress.txt && ./venv/bin/python cut3.py " & quoted form of videoInput & " " & numClips & " " & targetSec & " " & liveFlag & " > run.log 2>&1 & echo $!"
+
+                set pct to 5
+                repeat while pct < 100
+                    delay 1
+                    try
+                        set statusRaw to do shell script "cat ~/yt_clipper/progress.txt"
+                        set AppleScript's text item delimiters to "|"
+                        set pct to (text item 1 of statusRaw) as integer
+                        set stepMsg to text item 2 of statusRaw
+                        set AppleScript's text item delimiters to ""
+                        set progress completed steps to pct
+                        set progress additional description to stepMsg & " (" & pct & "%)"
+                    end try
+                    set isRunning to do shell script "pgrep -f 'cut3.py' || true"
+                    if isRunning is "" and pct < 100 then exit repeat
+                end repeat
+
+                set progress completed steps to 100
+                set progress additional description to "Complete! (100%)"
+                delay 0.5
+
+                set summaryLine to do shell script "grep 'Done!' ~/yt_clipper/run.log | tail -n 1 || echo 'Finished processing clips!'"
+                set latestFiles to do shell script "cd ~/Desktop/Viral_Clips && ls -t clip_*.mp4 | head -n " & numClips
                 display notification summaryLine with title "YT Clipper Batch Complete" sound name "Glass"
-                display dialog summaryLine & return & return & "New Clips Created:" & return & latestFiles with title "YT Clipper Finished" buttons {"Open Folder"} default button "Open Folder"
-                do shell script "cd ~/yt_clipper && open -R \"$(ls -t clip_*.mp4 | head -n 1)\""
+                display dialog summaryLine & return & return & "New Clips Saved in Desktop/Viral_Clips:" & return & latestFiles with title "YT Clipper Finished (100%)" buttons {"Open Folder"} default button "Open Folder"
+                do shell script "cd ~/Desktop/Viral_Clips && open -R \"$(ls -t clip_*.mp4 | head -n 1)\""
             end if
         end if
     end if
