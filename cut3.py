@@ -297,4 +297,7 @@ for i, c in enumerate(clips, 1):
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
+if IS_LIVE and os.path.exists(src):
+    os.remove(src)
+    print(f"Cleaned up temporary live recording: {src}")
 print(f"Done! {len(clips)} high-retention clips saved in ~/yt_clipper/ (Batch #{batch_id})")
