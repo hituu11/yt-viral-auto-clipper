@@ -28,6 +28,7 @@ if modeChoice is not false then
                 end if
 
                 try
+                    tell application "System Events" to set visible of process "YT Clipper" to false
                     do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/yt_clipper && ./venv/bin/python progress_ui.py " & quoted form of videoInput & " " & numClips & " " & targetSec & " " & liveFlag
                     display notification numClips & " clip(s) saved to Desktop/Viral_Clips!" with title "YT Clipper Done" sound name "Glass"
                     set btnChoice to button returned of (display dialog "✅ " & numClips & " new clip(s) saved to Desktop/Viral_Clips" with title "YT Clipper Ready" buttons {"Close", "Open Folder"} default button "Open Folder")
