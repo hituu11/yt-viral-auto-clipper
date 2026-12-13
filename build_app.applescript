@@ -7,7 +7,12 @@ if modeChoice is not false then
         set videoInput to POSIX path of pickedFile
     else
         set videoInput to text returned of (display dialog "Paste your YouTube link:" default answer "" with title "YT Clip Auto Maker" buttons {"Cancel", "Next"} default button "Next")
-        if chosenMode starts with "2." then set liveFlag to "live"
+        if chosenMode starts with "2." then
+            set liveWin to choose from list {"30 Mins (Recent)", "60 Mins (1 Hour)", "120 Mins (2 Hours)"} with title "Live Stream History" with prompt "How far back from live should it scan?" default items {"60 Mins (1 Hour)"}
+            if liveWin is false then return
+            set liveMins to word 1 of (item 1 of liveWin)
+            set liveFlag to "live:" & liveMins
+        end if
     end if
     if videoInput is not "" then
         set clipChoice to choose from list {"1 Clip", "3 Clips", "5 Clips"} with title "YT Clip Auto Maker" with prompt "How many unique clips do you want?" default items {"3 Clips"}

@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 source_arg = sys.argv[1].strip() if len(sys.argv) > 1 else input("Paste YouTube link or local video path: ").strip()
 CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
-IS_LIVE = ("live" in sys.argv[1:])
+IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
@@ -40,10 +40,13 @@ if is_local:
     duration = int(dur)
     all_subs = transcribe_local(src)
 elif IS_LIVE:
-    print("Capturing latest 1.5 hours (90 mins) from YouTube Live Stream...")
+    live_mins = next((int(x.split(":")[1]) for x in sys.argv[3:] if x.startswith("live:")), 90)
+    hh, mm = divmod(live_mins, 60)
+    span = f"*-{hh:02d}:{mm:02d}:00-inf"
+    print(f"Capturing latest {live_mins} mins ({span}) from YouTube Live Stream...")
     vid_id = "live_" + str(int(time.time()))[-6:]
     src = f"source_{vid_id}.mp4"
-    subprocess.run(["yt-dlp", "--download-sections", "*-01:30:00-inf", "-f", "best[height<=720][ext=mp4]/best", "-o", src, source_arg], check=True)
+    subprocess.run(["yt-dlp", "--download-sections", span, "-f", "best[height<=720][ext=mp4]/best", "-o", src, source_arg], check=True)
     dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", src], text=True).strip())
     duration = int(dur)
     all_subs = transcribe_local(src)
