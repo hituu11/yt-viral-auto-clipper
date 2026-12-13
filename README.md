@@ -15,7 +15,10 @@ Turn YouTube links, live streams, or local videos into vertical `9:16` Shorts, R
    source venv/bin/activate   # On Windows: venv\Scripts\activate
    pip install -r requirements.txt
    ```
-3. Add your `.mp3` or `.wav` meme sound effects inside the `memes/` folder.
+3. **Auto-download 15 viral meme sound effects** (or drop your own `.mp3`/`.wav` files into `memes/` and optional background tracks into `bg_music/`):
+   ```bash
+   python download_memes.py
+   ```
 4. Run the clipper on any computer:
    ```bash
    python cut3.py "https://youtu.be" 3
@@ -23,4 +26,4 @@ Turn YouTube links, live streams, or local videos into vertical `9:16` Shorts, R
 
 ## Bonus: One-Click Desktop App (macOS Users)
 
-Mac users can also run `./install_mac_app.sh` to create **`YT Clipper.app`** on their Desktop for point-and-click clipping without opening Terminal.
+Mac users can also run `./install_mac_app.sh` to build **`YT Clipper.app`** on their Desktop (and run `cd ~/yt_clipper && ./venv/bin/python download_memes.py` to populate its `memes/` folder).
