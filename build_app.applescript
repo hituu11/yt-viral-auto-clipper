@@ -27,43 +27,17 @@ if modeChoice is not false then
                     set targetSec to word 1 of pickedDur
                 end if
 
-                set progress total steps to 100
-                set progress completed steps to 5
-                set progress description to "YT Clipper Processing (" & numClips & " clips)"
-                set progress additional description to "Starting... 5%"
-
-                set pyPID to do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/yt_clipper && echo '5|Starting...' > progress.txt && ./venv/bin/python cut3.py " & quoted form of videoInput & " " & numClips & " " & targetSec & " " & liveFlag & " > run.log 2>&1 & echo $!"
-
-                set pct to 5
-                repeat
-                    delay 1
-                    try
-                        set statusRaw to do shell script "cat ~/yt_clipper/progress.txt"
-                        set AppleScript's text item delimiters to "|"
-                        set pct to (text item 1 of statusRaw) as integer
-                        set stepMsg to text item 2 of statusRaw
-                        set AppleScript's text item delimiters to ""
-                        set progress completed steps to pct
-                        set progress additional description to stepMsg & " (" & pct & "%)"
-                    end try
-                    set alive to do shell script "kill -0 " & pyPID & " 2>/dev/null && echo yes || echo no"
-                    if alive is "no" then exit repeat
-                end repeat
-
-                if pct < 100 then
-                    set errLog to do shell script "tail -n 8 ~/yt_clipper/run.log"
-                    display dialog "Clipper stopped early at " & pct & "%:" & return & return & errLog with title "YT Clipper Log" buttons {"Close"} default button "Close"
-                else
-                    set progress completed steps to 100
-                    set progress additional description to "Complete! (100%)"
-                    delay 0.4
-                    set summaryLine to do shell script "grep 'Done!' ~/yt_clipper/run.log | tail -n 1 | sed 's|~/yt_clipper/|Desktop/Viral_Clips/|'"
-                    display notification summaryLine with title "YT Clipper Done" sound name "Glass"
+                try
+                    do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/yt_clipper && ./venv/bin/python progress_ui.py " & quoted form of videoInput & " " & numClips & " " & targetSec & " " & liveFlag
+                    display notification numClips & " clip(s) saved to Desktop/Viral_Clips!" with title "YT Clipper Done" sound name "Glass"
                     set btnChoice to button returned of (display dialog "✅ " & numClips & " new clip(s) saved to Desktop/Viral_Clips" with title "YT Clipper Ready" buttons {"Close", "Open Folder"} default button "Open Folder")
                     if btnChoice is "Open Folder" then
                         do shell script "cd ~/Desktop/Viral_Clips && open -R \"$(ls -t clip_*.mp4 | head -n 1)\""
                     end if
-                end if
+                on error
+                    set errLog to do shell script "tail -n 8 ~/yt_clipper/run.log"
+                    display dialog "Clipper stopped early:" & return & return & errLog with title "YT Clipper Log" buttons {"Close"} default button "Close"
+                end try
             end if
         end if
     end if

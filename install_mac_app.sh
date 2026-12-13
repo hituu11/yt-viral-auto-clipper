@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 mkdir -p ~/yt_clipper/memes ~/yt_clipper/bg_music
-cp cut3.py download_memes.py build_app.applescript ~/yt_clipper/
+cp cut3.py download_memes.py build_app.applescript progress_ui.py ~/yt_clipper/
 cd ~/yt_clipper
 python3 -m venv venv
 ./venv/bin/pip install --upgrade pip
