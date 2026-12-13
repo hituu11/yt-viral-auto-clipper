@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.mp4
+*.mov
+*.mkv
+*.srt
+*.wav
+*.mp3
+!memes/.gitkeep
+!bg_music/.gitkeep
+used_timestamps.json
+used_hooks.json
+tmp_png/
+.DS_Store

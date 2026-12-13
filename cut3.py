@@ -1,0 +1,285 @@
+import os, re, sys, json, time, random, hashlib, subprocess, urllib.request
+from PIL import Image, ImageDraw, ImageFont
+
+source_arg = sys.argv[1].strip() if len(sys.argv) > 1 else input("Paste YouTube link or local video path: ").strip()
+CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+IS_LIVE = (len(sys.argv) > 3 and sys.argv[3] == "live")
+
+os.chdir(os.path.expanduser("~/yt_clipper"))
+is_local = os.path.exists(os.path.expanduser(source_arg))
+
+def parse_srt(path):
+    if not path or not os.path.exists(path): return []
+    entries = []
+    for b in re.split(r"\n\s*\n", open(path, encoding="utf-8", errors="ignore").read().strip()):
+        lines = b.splitlines()
+        if len(lines) >= 3 and "-->" in lines[1]:
+            t1, t2 = lines[1].split("-->")
+            to_sec = lambda ts: int(ts.split(":")[0])*3600 + int(ts.split(":")[1])*60 + float(ts.split(":")[2].replace(",", "."))
+            txt = re.sub(r"<[^>]+>", "", " ".join(lines[2:])).strip()
+            if txt: entries.append((to_sec(t1), to_sec(t2), txt))
+    return entries
+
+def transcribe_local(video_path):
+    print("Transcribing voice with Whisper (tiny)...")
+    import whisper
+    model = whisper.load_model("tiny")
+    res = model.transcribe(video_path, fp16=False)
+    return [(seg["start"], seg["end"], seg["text"].strip()) for seg in res.get("segments", []) if seg["text"].strip()]
+
+all_subs, heatmap = [], []
+
+if is_local:
+    src = os.path.expanduser(source_arg)
+    vid_id = "local_" + hashlib.md5(os.path.basename(src).encode()).hexdigest()[:8]
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", src], text=True).strip())
+    duration = int(dur)
+    all_subs = transcribe_local(src)
+elif IS_LIVE:
+    print("Capturing latest 3 minutes from YouTube Live Stream...")
+    vid_id = "live_" + str(int(time.time()))[-6:]
+    src = f"source_{vid_id}.mp4"
+    subprocess.run(["yt-dlp", "--live-from-start", "--download-sections", "*00:00:00-00:03:00", "-f", "best[height<=1080][ext=mp4]/best", "-o", src, source_arg], check=True)
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", src], text=True).strip())
+    duration = int(dur)
+    all_subs = transcribe_local(src)
+else:
+    print("1. Fetching YouTube video info & English captions...")
+    try:
+        info = json.loads(subprocess.check_output(["yt-dlp", "-J", "--no-playlist", source_arg], text=True))
+    except Exception:
+        vid_id = source_arg.split("v=")[-1].split("&")[0].split("/")[-1].split("?")[0]
+        cand = "source.mp4" if os.path.exists("source.mp4") else f"source_{vid_id}.mp4"
+        dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", cand], text=True).strip())
+        info = {"id": vid_id, "duration": int(dur), "heatmap": []}
+
+    vid_id, duration, heatmap = info.get("id", "unknown"), info.get("duration", 300), info.get("heatmap") or []
+    subprocess.run(["yt-dlp", "--skip-download", "--write-auto-subs", "--write-subs", "--sub-langs", "en.*", "--convert-subs", "srt", "--force-overwrites", "-o", "subs", source_arg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srt_file = next((f for f in os.listdir(".") if f.startswith("subs") and f.endswith(".srt")), None)
+    all_subs = parse_srt(srt_file)
+
+    src = f"source_{vid_id}.mp4"
+    if os.path.exists("source.mp4") and not os.path.exists(src): os.rename("source.mp4", src)
+    if not os.path.exists(src):
+        print("2. Downloading source video...")
+        subprocess.run(["yt-dlp", "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]", "-o", src, source_arg], check=True)
+    if not all_subs:
+        all_subs = transcribe_local(src)
+
+HISTORY_FILE = "used_timestamps.json"
+history = json.load(open(HISTORY_FILE)) if os.path.exists(HISTORY_FILE) else {}
+past_ranges = history.get(vid_id, [])
+
+def overlaps_past(start, end, buf=20):
+    return any(not (end + buf < ps or start - buf > pe) for ps, pe in past_ranges)
+
+clips = []
+if heatmap:
+    for p in sorted(heatmap, key=lambda x: x.get("value", 0) * random.uniform(0.85, 1.15), reverse=True):
+        mid = int((p["start_time"] + p["end_time"]) / 2)
+        clen = random.randint(32, 48)
+        s = max(0, mid - clen // 2); e = min(duration, s + clen)
+        if e - s >= 18 and not overlaps_past(s, e):
+            clips.append({"start": s, "end": e}); past_ranges.append([s, e])
+            if len(clips) == CLIP_COUNT: break
+
+for _ in range(250):
+    if len(clips) == CLIP_COUNT: break
+    clen = min(duration, random.randint(32, 48))
+    s = random.randint(0, max(0, duration - clen)); e = min(duration, s + clen)
+    if e - s >= 15 and not overlaps_past(s, e):
+        clips.append({"start": s, "end": e}); past_ranges.append([s, e])
+
+if len(clips) < CLIP_COUNT:
+    clips, past_ranges = [], []
+    for _ in range(CLIP_COUNT):
+        clen = min(duration, random.randint(32, 48))
+        st = random.randint(0, max(0, duration - clen))
+        clips.append({"start": st, "end": min(duration, st + clen)})
+        past_ranges.append([st, min(duration, st + clen)])
+
+history[vid_id] = past_ranges
+json.dump(history, open(HISTORY_FILE, "w"), indent=2)
+
+THEMES = [
+    {"name": "Cyber_Yellow", "font": "/System/Library/Fonts/Supplemental/Impact.ttf",            "cap_fg": "#FFFFFF", "cap_hi": "#FFE600", "hook_fg": "#000000", "hook_bg": (255, 230, 0, 245)},
+    {"name": "Neon_Green",   "font": "/System/Library/Fonts/Supplemental/Arial Black.ttf",       "cap_fg": "#FFFFFF", "cap_hi": "#39FF14", "hook_fg": "#FFFFFF", "hook_bg": (220, 20, 60, 245)},
+    {"name": "Hot_Pink",     "font": "/System/Library/Fonts/Supplemental/Futura.ttc",            "cap_fg": "#FFFFFF", "cap_hi": "#FF66EB", "hook_fg": "#000000", "hook_bg": (255, 255, 255, 245)},
+    {"name": "Electric_Cyan","font": "/System/Library/Fonts/HelveticaNeue.ttc",                 "cap_fg": "#FFFFFF", "cap_hi": "#00F0FF", "hook_fg": "#FFE600", "hook_bg": (0, 0, 0, 245)},
+    {"name": "Blaze_Orange", "font": "/System/Library/Fonts/Supplemental/Trebuchet MS Bold.ttf", "cap_fg": "#FFFFFF", "cap_hi": "#FF9500", "hook_fg": "#FFFFFF", "hook_bg": (255, 94, 0, 245)},
+]
+HOOK_HISTORY_FILE = "used_hooks.json"
+global_used_hooks = set(json.load(open(HOOK_HISTORY_FILE))) if os.path.exists(HOOK_HISTORY_FILE) else set()
+
+FALLBACK_PREFIXES = ["HOW DID HE", "WAIT UNTIL HE SAYS", "THE MOMENT THEY", "WHY NOBODY EXPECTED", "HE REALLY SAID", "WATCH WHAT HAPPENS WHEN", "NO WAY THEY JUST", "THIS CHANGED EVERYTHING:"]
+random.shuffle(THEMES)
+
+def get_font(size, font_path=None):
+    if font_path and os.path.exists(font_path): return ImageFont.truetype(font_path, size)
+    for p in ["/System/Library/Fonts/Supplemental/Arial Black.ttf", "/System/Library/Fonts/Helvetica.ttc"]:
+        if os.path.exists(p): return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
+
+def make_hook(txt, idx, used):
+    all_forbidden = list(global_used_hooks.union(set(used)))[-25:]
+    angles = ["shocked disbelief", "curiosity cliffhanger", "bold challenge", "funny roast", "secret reveal"]
+    angle = angles[(idx + random.randint(0, 4)) % len(angles)]
+    try:
+        prompt = (
+            f"Write ONE specific, punchy viral Shorts top headline (4 to 6 words, ALL CAPS, NO emojis, NO quotes) "
+            f"in a {angle} style specifically about what happens in this transcript. "
+            f"NEVER reuse or resemble any of these: {all_forbidden}.\nTranscript: {txt[:650]}"
+        )
+        req = urllib.request.Request("http://localhost:11434/api/generate", data=json.dumps({"model": "qwen2.5:3b", "prompt": prompt, "stream": False}).encode(), headers={"Content-Type": "application/json"})
+        ans = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())["response"].strip().splitlines()[0]
+        clean = re.sub(r"[^A-Za-z0-9 ?!.-]", "", ans).strip().upper()
+        if 5 <= len(clean) <= 44 and clean not in global_used_hooks and clean not in used:
+            global_used_hooks.add(clean)
+            json.dump(list(global_used_hooks), open(HOOK_HISTORY_FILE, "w"))
+            return clean
+    except Exception:
+        pass
+    # Smart transcript-derived fallback (builds a unique topic hook from the actual spoken words)
+    words = [w.upper() for w in re.findall(r"[A-Za-z0-9']+", txt) if len(w) > 2]
+    if len(words) >= 5:
+        start_w = random.randint(0, max(0, min(len(words) - 4, 25)))
+        snippet = " ".join(words[start_w:start_w + 4])
+        candidate = f"{snippet}..."
+    else:
+        candidate = f"{random.choice(FALLBACK_PREFIXES)} #{random.randint(10, 99)}"
+    global_used_hooks.add(candidate)
+    json.dump(list(global_used_hooks), open(HOOK_HISTORY_FILE, "w"))
+    return candidate
+
+def match_reaction_sfx(subs, start, end, meme_files):
+    names = [os.path.basename(f) for f in meme_files]
+    timed = [f"[{round(max(2.0, min(float(end - start - 2.0), t1 - start)), 1)}s] {txt}" for t1, t2, txt in subs if t2 >= start and t1 <= end]
+    if timed:
+        prompt = f"Given these lines and sound effects {names}, pick the SINGLE funniest/most shocking reaction moment and best matching sound file. Reply ONLY: SECONDS|FILENAME. Lines:\n" + "\n".join(timed[:25])
+        try:
+            req = urllib.request.Request("http://localhost:11434/api/generate", data=json.dumps({"model": "qwen2.5:3b", "prompt": prompt, "stream": False}).encode(), headers={"Content-Type": "application/json"})
+            ans = json.loads(urllib.request.urlopen(req, timeout=8).read().decode())["response"].strip().splitlines()[0]
+            if "|" in ans:
+                sec_str, fname = [x.strip() for x in ans.split("|", 1)]
+                sec = max(2.0, min(float(end - start - 2.0), float(re.sub(r"[^0-9.]", "", sec_str))))
+                matched = next((f for f in meme_files if os.path.basename(f).lower() in fname.lower() or fname.lower() in os.path.basename(f).lower()), None)
+                if matched: return matched, sec
+        except Exception: pass
+    return random.choice(meme_files), float(random.randint(5, max(6, int((end - start) * 0.7))))
+
+def render_badge(text, fg, bg, font_size, max_w, out_png, font_path=None, boxed=True, hi_fg=None):
+    font = get_font(font_size, font_path)
+    words, lines, cur = text.split(), [], ""
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    for w in words:
+        test = (cur + " " + w).strip()
+        if dummy.textbbox((0, 0), test, font=font)[2] <= max_w - 60: cur = test
+        else:
+            if cur: lines.append(cur)
+            cur = w
+    if cur: lines.append(cur)
+    line_h = font_size + 14
+    w_box = max([dummy.textbbox((0, 0), l, font=font)[2] for l in lines], default=200) + 64
+    h_box = len(lines) * line_h + 36
+    img = Image.new("RGBA", (w_box, h_box), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    if boxed: draw.rounded_rectangle([0, 0, w_box - 1, h_box - 1], radius=24, fill=bg)
+    for idx, l in enumerate(lines):
+        lw = draw.textbbox((0, 0), l, font=font)[2]
+        x, y = (w_box - lw) // 2, 16 + idx * line_h
+        if not boxed:
+            parts = l.rsplit(" ", 1)
+            if hi_fg and len(parts) == 2:
+                w1, w2 = parts[0] + " ", parts[1]
+                w1_w = draw.textbbox((0, 0), w1, font=font)[2]
+                draw.text((x + 4, y + 5), l, font=font, fill=(0, 0, 0, 215))
+                draw.text((x, y), w1, font=font, fill=fg, stroke_width=5, stroke_fill=(0, 0, 0, 255))
+                draw.text((x + w1_w, y), w2, font=font, fill=hi_fg, stroke_width=5, stroke_fill=(0, 0, 0, 255))
+            else:
+                draw.text((x + 4, y + 5), l, font=font, fill=(0, 0, 0, 215))
+                draw.text((x, y), l, font=font, fill=hi_fg or fg, stroke_width=5, stroke_fill=(0, 0, 0, 255))
+        else:
+            draw.text((x, y), l, font=font, fill=fg)
+    img.save(out_png)
+
+os.makedirs("memes", exist_ok=True); os.makedirs("bg_music", exist_ok=True)
+memes = [os.path.join("memes", f) for f in os.listdir("memes") if f.lower().endswith((".mp3", ".wav", ".m4a"))]
+if not memes: raise SystemExit("Put at least one .mp3/.wav file in ~/yt_clipper/memes/ first!")
+bg_tracks = [os.path.join("bg_music", f) for f in os.listdir("bg_music") if f.lower().endswith((".mp3", ".wav", ".m4a"))]
+
+batch_id, used_hooks, used_sfx = int(time.time()) % 10000, [], []
+os.makedirs("tmp_png", exist_ok=True)
+
+for i, c in enumerate(clips, 1):
+    th = THEMES[(i - 1) % len(THEMES)]
+    avail_memes = [m for m in memes if m not in used_sfx] or memes
+    sfx, pop_sec = match_reaction_sfx(all_subs, c["start"], c["end"], avail_memes)
+    used_sfx.append(sfx)
+    clip_txt = " ".join(t for t1, t2, t in all_subs if t2 >= c["start"] and t1 <= c["end"])
+    hook = make_hook(clip_txt, i - 1, used_hooks); used_hooks.append(hook)
+
+    TEASER_LEN = 2.5
+    teaser_start = max(float(c["start"]) + 4.0, min(float(c["end"]) - TEASER_LEN - 0.5, float(c["start"]) + pop_sec - 0.5))
+    total_dur = round((c["end"] - c["start"]) + TEASER_LEN, 2)
+
+    hook_png = f"tmp_png/hook_{i}.png"
+    render_badge(hook, th["hook_fg"], th["hook_bg"], 50, 960, hook_png, th.get("font"), boxed=True)
+
+    cap_items = []
+    for t1, t2, txt in all_subs:
+        if t2 < c["start"] or t1 > c["end"]: continue
+        s1 = max(TEASER_LEN, (t1 - c["start"]) + TEASER_LEN)
+        s2 = min(total_dur, (t2 - c["start"]) + TEASER_LEN)
+        if s2 - s1 < 0.25: continue
+        words = txt.upper().split()
+        chunks = [" ".join(words[j:j+3]) for j in range(0, len(words), 3)]
+        step = (s2 - s1) / max(1, len(chunks))
+        for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
+    cap_items = cap_items[:65]
+
+    inputs = [
+        "-ss", str(round(teaser_start, 2)), "-t", str(TEASER_LEN), "-i", src,
+        "-ss", str(c["start"]), "-to", str(c["end"]), "-i", src,
+        "-i", sfx,
+        "-i", hook_png
+    ]
+    next_inp = 4
+    bg_inp = None
+    if bg_tracks:
+        bg_inp = next_inp
+        inputs += ["-stream_loop", "-1", "-i", random.choice(bg_tracks)]
+        next_inp += 1
+
+    fc = (
+        "[0:v]scale=1920:1080,zoompan=z='1.08':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,fade=t=out:st=2.35:d=0.15:color=white[tv];"
+        "[1:v]scale=1920:1080,fps=30[mv];"
+        "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][stitched_a];"
+        "[stitched_v]split=2[bg][fg];"
+        "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
+        "[fg]crop=ih*0.78:ih,scale=1080:-2,zoompan=z='if(between(time,2.5,4.5)+between(time,16,18.5),1.04,1.0)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
+        "[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.08:saturation=1.16,vignette=PI/5,fade=t=in:st=0:d=0.20:color=white[v_base];"
+        f"color=c={th['cap_hi']}:s=1080x14[bar];"
+        f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
+        "[v0][3:v]overlay=(W-w)/2:210[v1]"
+    )
+    last_v = "v1"
+    for idx_c, (cs, ce, ctxt) in enumerate(cap_items, 1):
+        cpng = f"tmp_png/cap_{i}_{idx_c}.png"
+        render_badge(ctxt, th["cap_fg"], (0,0,0,0), 62, 960, cpng, th.get("font"), boxed=False, hi_fg=th["cap_hi"])
+        inputs += ["-i", cpng]
+        nxt_v = f"v{idx_c + 1}"
+        fc += f";[{last_v}][{next_inp}:v]overlay=(W-w)/2:1520:enable='between(t,{cs},{ce})'[{nxt_v}]"
+        last_v = nxt_v
+        next_inp += 1
+
+    shifted_pop_ms = int((pop_sec + TEASER_LEN) * 1000)
+    if bg_inp is not None:
+        fc += f";[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[{bg_inp}:a]volume=0.10[bgm];[stitched_a][sfx][bgm]amix=inputs=3:duration=first:normalize=0[a]"
+    else:
+        fc += f";[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[stitched_a][sfx]amix=inputs=2:duration=first:normalize=0[a]"
+
+    out = f"clip_{batch_id}_{i}_{th['name']}.mp4"
+    print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
+    subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox", "-b:v", "5M", "-c:a", "aac", out], check=True)
+
+print(f"Done! {len(clips)} high-retention clips saved in ~/yt_clipper/ (Batch #{batch_id})")
