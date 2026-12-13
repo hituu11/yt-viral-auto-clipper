@@ -5,7 +5,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 source_arg = sys.argv[1].strip() if len(sys.argv) > 1 else input("Paste YouTube link or local video path: ").strip()
 CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
-IS_LIVE = (len(sys.argv) > 3 and sys.argv[3] == "live")
+TARGET_DUR = int(sys.argv[3]) if (len(sys.argv) > 3 and sys.argv[3].isdigit()) else 45
+IS_LIVE = ("live" in sys.argv[1:])
+TARGET_DUR = int(sys.argv[4]) if len(sys.argv) > 4 else 45
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
 is_local = os.path.exists(os.path.expanduser(source_arg))
@@ -79,7 +81,7 @@ clips = []
 if heatmap:
     for p in sorted(heatmap, key=lambda x: x.get("value", 0) * random.uniform(0.85, 1.15), reverse=True):
         mid = int((p["start_time"] + p["end_time"]) / 2)
-        clen = random.randint(32, 48)
+        clen = random.randint(max(15, TARGET_DUR - 3), TARGET_DUR + 3)
         s = max(0, mid - clen // 2); e = min(duration, s + clen)
         if e - s >= 18 and not overlaps_past(s, e):
             clips.append({"start": s, "end": e}); past_ranges.append([s, e])
@@ -87,7 +89,7 @@ if heatmap:
 
 for _ in range(250):
     if len(clips) == CLIP_COUNT: break
-    clen = min(duration, random.randint(32, 48))
+    clen = min(duration, random.randint(max(15, TARGET_DUR - 3), TARGET_DUR + 3))
     s = random.randint(0, max(0, duration - clen)); e = min(duration, s + clen)
     if e - s >= 15 and not overlaps_past(s, e):
         clips.append({"start": s, "end": e}); past_ranges.append([s, e])
@@ -95,7 +97,7 @@ for _ in range(250):
 if len(clips) < CLIP_COUNT:
     clips, past_ranges = [], []
     for _ in range(CLIP_COUNT):
-        clen = min(duration, random.randint(32, 48))
+        clen = min(duration, random.randint(max(15, TARGET_DUR - 3), TARGET_DUR + 3))
         st = random.randint(0, max(0, duration - clen))
         clips.append({"start": st, "end": min(duration, st + clen)})
         past_ranges.append([st, min(duration, st + clen)])
@@ -245,7 +247,7 @@ for i, c in enumerate(clips, 1):
         chunks = [" ".join(words[j:j+3]) for j in range(0, len(words), 3)]
         step = (s2 - s1) / max(1, len(chunks))
         for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
-    cap_items = cap_items[:65]
+    cap_items = cap_items[:140]
 
     inputs = [
         "-ss", str(round(teaser_start, 2)), "-t", str(TEASER_LEN), "-i", src,
