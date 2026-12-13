@@ -1,5 +1,6 @@
 import os, sys, subprocess
 
+subprocess.Popen(["osascript", "-e", "tell application \"YT Clipper\" to quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 os.chdir(os.path.expanduser("~/yt_clipper"))
 with open("progress.txt", "w") as f:
     f.write("5|Starting clipper...")
