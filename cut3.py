@@ -40,10 +40,10 @@ if is_local:
     duration = int(dur)
     all_subs = transcribe_local(src)
 elif IS_LIVE:
-    print("Capturing latest 3 minutes from YouTube Live Stream...")
+    print("Capturing latest 1.5 hours (90 mins) from YouTube Live Stream...")
     vid_id = "live_" + str(int(time.time()))[-6:]
     src = f"source_{vid_id}.mp4"
-    subprocess.run(["yt-dlp", "--live-from-start", "--download-sections", "*00:00:00-00:03:00", "-f", "best[height<=1080][ext=mp4]/best", "-o", src, source_arg], check=True)
+    subprocess.run(["yt-dlp", "--download-sections", "*-01:30:00-inf", "-f", "best[height<=720][ext=mp4]/best", "-o", src, source_arg], check=True)
     dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", src], text=True).strip())
     duration = int(dur)
     all_subs = transcribe_local(src)
