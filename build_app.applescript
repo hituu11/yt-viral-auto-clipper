@@ -57,10 +57,9 @@ if modeChoice is not false then
                     set progress completed steps to 100
                     set progress additional description to "Complete! (100%)"
                     delay 0.4
-                    set summaryLine to do shell script "grep 'Done!' ~/yt_clipper/run.log | tail -n 1"
-                    set latestFiles to do shell script "cd ~/Desktop/Viral_Clips && ls -t clip_*.mp4 | head -n " & numClips
-                    display notification summaryLine with title "YT Clipper Batch Complete" sound name "Glass"
-                    set btnChoice to button returned of (display dialog summaryLine & return & return & "New Clips Saved in Desktop/Viral_Clips:" & return & latestFiles with title "YT Clipper Finished (100%)" buttons {"Close", "Open Folder"} default button "Open Folder")
+                    set summaryLine to do shell script "grep 'Done!' ~/yt_clipper/run.log | tail -n 1 | sed 's|~/yt_clipper/|Desktop/Viral_Clips/|'"
+                    display notification summaryLine with title "YT Clipper Done" sound name "Glass"
+                    set btnChoice to button returned of (display dialog "✅ " & numClips & " new clip(s) saved to Desktop/Viral_Clips" with title "YT Clipper Ready" buttons {"Close", "Open Folder"} default button "Open Folder")
                     if btnChoice is "Open Folder" then
                         do shell script "cd ~/Desktop/Viral_Clips && open -R \"$(ls -t clip_*.mp4 | head -n 1)\""
                     end if
