@@ -18,7 +18,7 @@ Turn YouTube videos, YouTube Live Streams, or local video files into high-retent
    ```
 2. **Clone & Run the 1-Click Installer:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/hituu11/yt-viral-auto-clipper.git
    cd yt-viral-auto-clipper
    ./install_mac_app.sh
    ```
