@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("500x410")
+root.geometry("500x440")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -116,6 +116,12 @@ end_sec_var = tk.StringVar(value="5s")
 tk.Checkbutton(hi_box, text="End Punch", variable=hi_end_var, font=("Helvetica", 11)).pack(side="left")
 ttk.Combobox(hi_box, textvariable=end_sec_var, values=["3s", "5s", "10s", "15s"], state="readonly", width=4).pack(side="left", padx=(2, 0))
 
+row_sfx = tk.Frame(frame_setup)
+row_sfx.pack(fill="x", pady=4)
+tk.Label(row_sfx, text="Audio Effects:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
+sfx_var = tk.BooleanVar(value=True)
+tk.Checkbutton(row_sfx, text="Enable Meme & Transition SFX (uncheck for serious/educational clips)", variable=sfx_var, font=("Helvetica", 11)).pack(side="left")
+
 def start_clipping():
     src = url_var.get().strip()
     if not src:
@@ -144,6 +150,7 @@ def start_clipping():
     extra_flags = []
     if hi_start_var.get(): extra_flags.append(f"hi_start:{start_sec_var.get().replace('s', '')}")
     if hi_end_var.get(): extra_flags.append(f"hi_end:{end_sec_var.get().replace('s', '')}")
+    if not sfx_var.get(): extra_flags.append("no_sfx")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)

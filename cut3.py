@@ -9,6 +9,7 @@ TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
 HI_START = any(x.startswith("hi_start") for x in sys.argv[1:])
 HI_END = any(x.startswith("hi_end") for x in sys.argv[1:])
+NO_SFX = ("no_sfx" in sys.argv[1:])
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -343,7 +344,12 @@ for i, c in enumerate(clips, 1):
         next_inp += 1
 
     shifted_pop_ms = int(((pop_sec or 0) + TEASER_LEN) * 1000)
-    if sfx is not None:
+    if NO_SFX:
+        if bg_inp is not None:
+            fc += f";[{bg_inp}:a]volume=0.09[bgm];[stitched_a][bgm]amix=inputs=2:duration=first:normalize=0[a]"
+        else:
+            fc += ";[stitched_a]anull[a]"
+    elif sfx is not None:
         if bg_inp is not None:
             fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx];[{bg_inp}:a]volume=0.09[bgm];[stitched_a][osfx][sfx][bgm]amix=inputs=4:duration=first:normalize=0[a]"
         else:
