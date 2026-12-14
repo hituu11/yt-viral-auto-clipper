@@ -219,7 +219,7 @@ def match_reaction_sfx(subs, start, end, meme_files):
                     mfile = next((f for f in meme_files if key in os.path.basename(f).lower()), None)
                     if mfile:
                         return mfile, round(max(2.0, min(float(end - start - 2.0), t1 - start)), 1)
-    return random.choice(meme_files), float(random.randint(5, max(6, int((end - start) * 0.7))))
+    return None, None
 
 def render_badge(text, fg, bg, font_size, max_w, out_png, font_path=None, boxed=True, hi_fg=None):
     font = get_font(font_size, font_path)
@@ -291,12 +291,17 @@ for i, c in enumerate(clips, 1):
         for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
     cap_items = cap_items[:220]
 
-    open_candidates = [f for f in memes if any(k in os.path.basename(f).lower() for k in ("whoosh", "boom", "dun", "airhorn", "thunder"))] or memes
+    open_candidates = [f for f in memes if "whoosh" in os.path.basename(f).lower()] or memes
     open_sfx = random.choice(open_candidates)
+    if sfx is None and HI_END:
+        end_pool = [f for f in memes if any(k in os.path.basename(f).lower() for k in ("boom", "dun", "victory", "tada", "nani"))] or memes
+        sfx = random.choice(end_pool)
+        pop_sec = max(2.0, round((c["end"] - c["start"]) - END_FX_SEC, 1))
+
     inputs = [
         "-ss", str(round(teaser_start, 2)), "-t", str(TEASER_LEN), "-i", src,
         "-ss", str(c["start"]), "-to", str(c["end"]), "-i", src,
-        "-i", sfx,
+        "-i", sfx if sfx else open_sfx,
         "-i", open_sfx,
         "-i", hook_png
     ]
@@ -337,11 +342,17 @@ for i, c in enumerate(clips, 1):
         last_v = nxt_v
         next_inp += 1
 
-    shifted_pop_ms = int((pop_sec + TEASER_LEN) * 1000)
-    if bg_inp is not None:
-        fc += f";[3:a]adelay=120|120,volume=1.45[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[{bg_inp}:a]volume=0.10[bgm];[stitched_a][osfx][sfx][bgm]amix=inputs=4:duration=first:normalize=0[a]"
+    shifted_pop_ms = int(((pop_sec or 0) + TEASER_LEN) * 1000)
+    if sfx is not None:
+        if bg_inp is not None:
+            fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx];[{bg_inp}:a]volume=0.09[bgm];[stitched_a][osfx][sfx][bgm]amix=inputs=4:duration=first:normalize=0[a]"
+        else:
+            fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx];[stitched_a][osfx][sfx]amix=inputs=3:duration=first:normalize=0[a]"
     else:
-        fc += f";[3:a]adelay=120|120,volume=1.45[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[stitched_a][osfx][sfx]amix=inputs=3:duration=first:normalize=0[a]"
+        if bg_inp is not None:
+            fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[{bg_inp}:a]volume=0.09[bgm];[stitched_a][osfx][bgm]amix=inputs=3:duration=first:normalize=0[a]"
+        else:
+            fc += ";[3:a]adelay=120|120,volume=0.80[osfx];[stitched_a][osfx]amix=inputs=2:duration=first:normalize=0[a]"
 
     os.makedirs(os.path.expanduser("~/Desktop/Viral_Clips"), exist_ok=True)
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
