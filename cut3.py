@@ -7,8 +7,10 @@ source_arg = sys.argv[1].strip() if len(sys.argv) > 1 else input("Paste YouTube 
 CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
-HI_START = ("hi_start" in sys.argv[1:])
-HI_END = ("hi_end" in sys.argv[1:])
+HI_START = any(x.startswith("hi_start") for x in sys.argv[1:])
+HI_END = any(x.startswith("hi_end") for x in sys.argv[1:])
+START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
+END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
@@ -270,7 +272,7 @@ for i, c in enumerate(clips, 1):
     clip_txt = " ".join(t for t1, t2, t in all_subs if t2 >= c["start"] and t1 <= c["end"])
     hook = make_hook(clip_txt, i - 1, used_hooks); used_hooks.append(hook)
 
-    TEASER_LEN = 2.5
+    TEASER_LEN = START_FX_SEC if HI_START else 2.5
     teaser_start = max(float(c["start"]) + 4.0, min(float(c["end"]) - TEASER_LEN - 0.5, float(c["start"]) + pop_sec - 0.5))
     total_dur = round((c["end"] - c["start"]) + TEASER_LEN, 2)
 
@@ -306,9 +308,9 @@ for i, c in enumerate(clips, 1):
         next_inp += 1
 
     t_zoom = "1.14" if HI_START else "1.06"
-    t_fade = ",fade=t=out:st=2.32:d=0.18:color=white" if HI_START else ""
-    end_start = max(3.0, round(total_dur - 2.5, 2))
-    zoom_expr = f"if(between(time,0,2.5),{t_zoom},if(between(time,{end_start},{total_dur}),1.12,if(between(time,2.5,4.5)+between(time,16,18.5),1.04,1.0)))" if HI_END else f"if(between(time,0,2.5),{t_zoom},if(between(time,2.5,4.5)+between(time,16,18.5),1.04,1.0))"
+    t_fade = ",fade=t=out:st={max(0.5, round(TEASER_LEN - 0.18, 2))}:d=0.18:color=white" if HI_START else ""
+    end_start = max(TEASER_LEN + 1.0, round(total_dur - END_FX_SEC, 2))
+    zoom_expr = f"if(between(time,0,{TEASER_LEN}),{t_zoom},if(between(time,{end_start},{total_dur}),1.12,if(between(time,{TEASER_LEN},{round(TEASER_LEN + 2.0, 2)})+between(time,16,18.5),1.04,1.0)))" if HI_END else f"if(between(time,0,{TEASER_LEN}),{t_zoom},if(between(time,{TEASER_LEN},{round(TEASER_LEN + 2.0, 2)})+between(time,16,18.5),1.04,1.0))"
     end_fx = f",fade=t=out:st={max(1.0, round(total_dur - 0.25, 2))}:d=0.25:color=black" if HI_END else ""
     start_fx = ",fade=t=in:st=0:d=0.22:color=white" if HI_START else ""
 

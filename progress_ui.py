@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("460x390")
+root.geometry("500x410")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -101,11 +101,20 @@ dur_cb.bind("<<ComboboxSelected>>", on_dur_change)
 
 row_hi = tk.Frame(frame_setup)
 row_hi.pack(fill="x", pady=6)
-tk.Label(row_hi, text="Highlight Edits:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+tk.Label(row_hi, text="Highlight Edits:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
+
+hi_box = tk.Frame(row_hi)
+hi_box.pack(side="left", fill="x", expand=True)
+
 hi_start_var = tk.BooleanVar(value=True)
+start_sec_var = tk.StringVar(value="5s")
+tk.Checkbutton(hi_box, text="Start Hook", variable=hi_start_var, font=("Helvetica", 11)).pack(side="left")
+ttk.Combobox(hi_box, textvariable=start_sec_var, values=["3s", "5s", "10s", "15s"], state="readonly", width=4).pack(side="left", padx=(2, 12))
+
 hi_end_var = tk.BooleanVar(value=True)
-tk.Checkbutton(row_hi, text="Beginning Hook FX", variable=hi_start_var, font=("Helvetica", 11)).pack(side="left", padx=(0, 8))
-tk.Checkbutton(row_hi, text="Ending Punch FX", variable=hi_end_var, font=("Helvetica", 11)).pack(side="left")
+end_sec_var = tk.StringVar(value="5s")
+tk.Checkbutton(hi_box, text="End Punch", variable=hi_end_var, font=("Helvetica", 11)).pack(side="left")
+ttk.Combobox(hi_box, textvariable=end_sec_var, values=["3s", "5s", "10s", "15s"], state="readonly", width=4).pack(side="left", padx=(2, 0))
 
 def start_clipping():
     src = url_var.get().strip()
@@ -133,8 +142,8 @@ def start_clipping():
     lbl_status.pack(pady=(4, 10))
 
     extra_flags = []
-    if hi_start_var.get(): extra_flags.append("hi_start")
-    if hi_end_var.get(): extra_flags.append("hi_end")
+    if hi_start_var.get(): extra_flags.append(f"hi_start:{start_sec_var.get().replace('s', '')}")
+    if hi_end_var.get(): extra_flags.append(f"hi_end:{end_sec_var.get().replace('s', '')}")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
