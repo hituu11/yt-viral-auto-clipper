@@ -28,3 +28,10 @@ Turn YouTube videos, YouTube Live Streams, or local video files into high-retent
    pip install -r requirements.txt
    python download_memes.py
    python cut3.py "YOUTUBE_URL" 3 60 vod hi_start:5 hi_end:5
+
+## How to Uninstall / Remove Completely
+If you ever want to remove the app and its local files from your Mac:
+1. Remove the Desktop app, engine folder, and cloned repo (keeps your exported clips in `Desktop/Viral_Clips` safe):
+   rm -rf ~/Desktop/"YT Clipper.app" ~/yt_clipper ~/yt-viral-clipper-repo
+2. *(Optional)* To also delete your exported clips folder:
+   rm -rf ~/Desktop/Viral_Clips
