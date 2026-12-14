@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("500x475")
+root.geometry("540x480")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -129,8 +129,12 @@ tk.Checkbutton(sfx_box, text="Transition SFX", variable=trans_sfx_var, font=("He
 row_pro = tk.Frame(frame_setup)
 row_pro.pack(fill="x", pady=5)
 tk.Label(row_pro, text="Pro Extras:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
+pro_box = tk.Frame(row_pro)
+pro_box.pack(side="left", fill="x", expand=True)
 tweet_var = tk.BooleanVar(value=True)
-tk.Checkbutton(row_pro, text="Comment-Bait Reply Card (Boosts Comments)", variable=tweet_var, font=("Helvetica", 11)).pack(side="left")
+cap_gen_var = tk.BooleanVar(value=True)
+tk.Checkbutton(pro_box, text="Comment-Bait Card", variable=tweet_var, font=("Helvetica", 11)).pack(side="left", padx=(0, 14))
+tk.Checkbutton(pro_box, text="Auto Caption & Hashtags", variable=cap_gen_var, font=("Helvetica", 11)).pack(side="left")
 
 def start_clipping():
     src = url_var.get().strip()
@@ -163,6 +167,7 @@ def start_clipping():
     if not meme_sfx_var.get(): extra_flags.append("no_meme")
     if not trans_sfx_var.get(): extra_flags.append("no_trans")
     if tweet_var.get(): extra_flags.append("tweet_card")
+    if cap_gen_var.get(): extra_flags.append("gen_captions")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
@@ -201,10 +206,42 @@ def start_clipping():
                 except Exception:
                     pass
                 msg_box = done_line.replace("~/yt_clipper/", "Desktop/Viral_Clips/") if done_line else f"Done! {num_clips} clip(s) saved in Desktop/Viral_Clips/"
+                cap_text = ""
+                if os.path.exists("captions.txt"):
+                    cap_text = open("captions.txt").read().strip()
+
                 subprocess.run(["osascript", "-e", f'display notification "{msg_box}" with title "YT Clipper Done" sound name "Glass"'])
-                res = subprocess.run(["osascript", "-e", f'button returned of (display dialog "{msg_box}" with title "YT Clipper Ready" buttons {{"Close", "Open Folder"}} default button "Open Folder")'], capture_output=True, text=True)
-                if "Open Folder" in res.stdout:
+
+                fin = tk.Tk()
+                fin.title("YT Clipper Ready")
+                fin.geometry("500x325" if cap_text else "460x155")
+                fin.resizable(False, False)
+                fin.attributes("-topmost", True)
+                fin.eval('tk::PlaceWindow . center')
+
+                tk.Label(fin, text=f"✅ {msg_box}", font=("Helvetica", 12, "bold"), wraplength=460, justify="left").pack(pady=(14, 8), padx=16, anchor="w")
+
+                if cap_text:
+                    tk.Label(fin, text="Matched Captions & Hashtags:", font=("Helvetica", 11, "bold"), fg="#38BDF8").pack(padx=16, anchor="w")
+                    txt_box = tk.Text(fin, height=8, width=56, font=("Helvetica", 11), wrap="word", bg="#1E293B", fg="#F8FAFC", padx=8, pady=6)
+                    txt_box.insert("1.0", cap_text)
+                    txt_box.config(state="disabled")
+                    txt_box.pack(pady=(4, 10), padx=16)
+
+                f_btns = tk.Frame(fin)
+                f_btns.pack(pady=(4, 12))
+                if cap_text:
+                    def copy_caps():
+                        fin.clipboard_clear()
+                        fin.clipboard_append(cap_text)
+                        btn_cp.config(text="✓ Copied!")
+                    btn_cp = tk.Button(f_btns, text="Copy Captions", width=14, command=copy_caps)
+                    btn_cp.pack(side="left", padx=6)
+                def open_dir():
                     subprocess.run(["bash", "-c", 'cd ~/Desktop/Viral_Clips && open -R "$(ls -t clip_*.mp4 | head -n 1)"'])
+                tk.Button(f_btns, text="Open Folder", width=12, command=open_dir).pack(side="left", padx=6)
+                tk.Button(f_btns, text="Close", width=10, command=fin.destroy).pack(side="left", padx=6)
+                fin.mainloop()
             else:
                 short_err = "Render failed. Check ~/yt_clipper/run.log for details."
                 try:

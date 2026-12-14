@@ -12,6 +12,7 @@ HI_END = any(x.startswith("hi_end") for x in sys.argv[1:])
 NO_MEME = ("no_meme" in sys.argv[1:])
 NO_TRANS = ("no_trans" in sys.argv[1:])
 TWEET_CARD = ("tweet_card" in sys.argv[1:])
+GEN_CAPTIONS = ("gen_captions" in sys.argv[1:])
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -266,6 +267,28 @@ bg_tracks = [os.path.join("bg_music", f) for f in os.listdir("bg_music") if f.lo
 
 batch_id, used_hooks, used_sfx = int(time.time()) % 10000, [], []
 os.makedirs("tmp_png", exist_ok=True)
+def build_social_caption(clip_txt, hook_title):
+    clean = " ".join(clip_txt.split())[:280]
+    if clean:
+        try:
+            prompt = f"Write ONE short viral TikTok/Reels/Shorts caption (max 12 words, 1 emoji) matching this transcript, followed by 5 relevant hashtags on the same line. Transcript: {clean}"
+            res = subprocess.check_output(["ollama", "run", "llama3.2:1b", prompt], text=True, timeout=12, stderr=subprocess.DEVNULL).strip()
+            lines = [l.strip() for l in res.splitlines() if l.strip()]
+            if lines:
+                return lines[-1][:180]
+        except Exception:
+            pass
+    low = clean.lower()
+    tags = "#shorts #reels #tiktok #viral"
+    if any(w in low for w in ("cook", "food", "pizza", "steak", "eat", "kitchen")):
+        tags = "#food #cooking #viral #shorts #reels"
+    elif any(w in low for w in ("money", "business", "rich", "dollar", "million")):
+        tags = "#money #business #mindset #shorts #reels"
+    elif any(w in low for w in ("game", "stream", "win", "clutch", "play")):
+        tags = "#gaming #streamer #clips #shorts #tiktok"
+    base = hook_title.title() if hook_title else "Wait until you hear this part 😭"
+    return f"{base} 🔥 {tags}"
+social_caps = []
 def detect_face_crop_x(video_path, start_sec, end_sec):
     try:
         import cv2
@@ -441,6 +464,9 @@ for i, c in enumerate(clips, 1):
     os.makedirs(os.path.expanduser("~/Desktop/Viral_Clips"), exist_ok=True)
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
     set_progress(40 + int((i - 1) * (50 / max(1, len(clips)))), f"Rendering Clip {i}/{len(clips)} ({int(40 + (i - 1) * (50 / max(1, len(clips))))}%)...")
+    if GEN_CAPTIONS:
+        sc = build_social_caption(clip_txt, hook_txt)
+        social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
@@ -453,5 +479,10 @@ for f in os.listdir("."):
         os.remove(f)
 if os.path.exists("tmp_png"):
     shutil.rmtree("tmp_png", ignore_errors=True)
+if GEN_CAPTIONS and social_caps:
+    with open("captions.txt", "w") as cf:
+        cf.write("\n\n".join(social_caps))
+elif os.path.exists("captions.txt"):
+    os.remove("captions.txt")
 set_progress(100, "All clips finished!")
 print(f"Done! {len(clips)} high-retention clips saved in ~/yt_clipper/ (Batch #{batch_id})")
