@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("460x340")
+root.geometry("460x390")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -99,6 +99,14 @@ def on_dur_change(event=None):
 
 dur_cb.bind("<<ComboboxSelected>>", on_dur_change)
 
+row_hi = tk.Frame(frame_setup)
+row_hi.pack(fill="x", pady=6)
+tk.Label(row_hi, text="Highlight Edits:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+hi_start_var = tk.BooleanVar(value=True)
+hi_end_var = tk.BooleanVar(value=True)
+tk.Checkbutton(row_hi, text="Beginning Hook FX", variable=hi_start_var, font=("Helvetica", 11)).pack(side="left", padx=(0, 8))
+tk.Checkbutton(row_hi, text="Ending Punch FX", variable=hi_end_var, font=("Helvetica", 11)).pack(side="left")
+
 def start_clipping():
     src = url_var.get().strip()
     if not src:
@@ -124,7 +132,10 @@ def start_clipping():
     lbl_status = tk.Label(root, text="Starting... (5%)", font=("Helvetica", 11))
     lbl_status.pack(pady=(4, 10))
 
-    cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag]
+    extra_flags = []
+    if hi_start_var.get(): extra_flags.append("hi_start")
+    if hi_end_var.get(): extra_flags.append("hi_end")
+    cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
     state = {"shown": 5}

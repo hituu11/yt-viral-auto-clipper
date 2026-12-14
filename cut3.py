@@ -7,6 +7,8 @@ source_arg = sys.argv[1].strip() if len(sys.argv) > 1 else input("Paste YouTube 
 CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
+HI_START = ("hi_start" in sys.argv[1:])
+HI_END = ("hi_end" in sys.argv[1:])
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
@@ -287,30 +289,40 @@ for i, c in enumerate(clips, 1):
         for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
     cap_items = cap_items[:220]
 
+    open_candidates = [f for f in memes if any(k in os.path.basename(f).lower() for k in ("whoosh", "boom", "dun", "airhorn", "thunder"))] or memes
+    open_sfx = random.choice(open_candidates)
     inputs = [
         "-ss", str(round(teaser_start, 2)), "-t", str(TEASER_LEN), "-i", src,
         "-ss", str(c["start"]), "-to", str(c["end"]), "-i", src,
         "-i", sfx,
+        "-i", open_sfx,
         "-i", hook_png
     ]
-    next_inp = 4
+    next_inp = 5
     bg_inp = None
     if bg_tracks:
         bg_inp = next_inp
         inputs += ["-stream_loop", "-1", "-i", random.choice(bg_tracks)]
         next_inp += 1
 
+    t_zoom = "1.14" if HI_START else "1.06"
+    t_fade = ",fade=t=out:st=2.32:d=0.18:color=white" if HI_START else ""
+    end_start = max(3.0, round(total_dur - 2.5, 2))
+    zoom_expr = f"if(between(time,0,2.5),{t_zoom},if(between(time,{end_start},{total_dur}),1.12,if(between(time,2.5,4.5)+between(time,16,18.5),1.04,1.0)))" if HI_END else f"if(between(time,0,2.5),{t_zoom},if(between(time,2.5,4.5)+between(time,16,18.5),1.04,1.0))"
+    end_fx = f",fade=t=out:st={max(1.0, round(total_dur - 0.25, 2))}:d=0.25:color=black" if HI_END else ""
+    start_fx = ",fade=t=in:st=0:d=0.22:color=white" if HI_START else ""
+
     fc = (
-        "[0:v]scale=1920:1080,zoompan=z='1.08':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,fade=t=out:st=2.35:d=0.15:color=white[tv];"
+        f"[0:v]scale=1920:1080,zoompan=z='{t_zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30{t_fade}[tv];"
         "[1:v]scale=1920:1080,fps=30[mv];"
         "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][stitched_a];"
         "[stitched_v]split=2[bg][fg];"
         "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
-        "[fg]crop=ih*0.78:ih,scale=1080:-2,zoompan=z='if(between(time,2.5,4.5)+between(time,16,18.5),1.04,1.0)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
-        "[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.08:saturation=1.16,vignette=PI/5,fade=t=in:st=0:d=0.20:color=white[v_base];"
+        f"[fg]crop=ih*0.78:ih,scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
+        f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.10:saturation=1.18,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
-        "[v0][3:v]overlay=(W-w)/2:210[v1]"
+        "[v0][4:v]overlay=(W-w)/2:210[v1]"
     )
     last_v = "v1"
     for idx_c, (cs, ce, ctxt) in enumerate(cap_items, 1):
@@ -324,9 +336,9 @@ for i, c in enumerate(clips, 1):
 
     shifted_pop_ms = int((pop_sec + TEASER_LEN) * 1000)
     if bg_inp is not None:
-        fc += f";[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[{bg_inp}:a]volume=0.10[bgm];[stitched_a][sfx][bgm]amix=inputs=3:duration=first:normalize=0[a]"
+        fc += f";[3:a]adelay=120|120,volume=1.45[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[{bg_inp}:a]volume=0.10[bgm];[stitched_a][osfx][sfx][bgm]amix=inputs=4:duration=first:normalize=0[a]"
     else:
-        fc += f";[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[stitched_a][sfx]amix=inputs=2:duration=first:normalize=0[a]"
+        fc += f";[3:a]adelay=120|120,volume=1.45[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.6[sfx];[stitched_a][osfx][sfx]amix=inputs=3:duration=first:normalize=0[a]"
 
     os.makedirs(os.path.expanduser("~/Desktop/Viral_Clips"), exist_ok=True)
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
