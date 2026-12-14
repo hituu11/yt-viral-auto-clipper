@@ -1,3 +1,4 @@
 yt-dlp[default]
 pillow
 openai-whisper
+opencv-python-headless

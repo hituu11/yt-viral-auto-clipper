@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("500x440")
+root.geometry("500x475")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -126,6 +126,12 @@ trans_sfx_var = tk.BooleanVar(value=True)
 tk.Checkbutton(sfx_box, text="Meme SFX", variable=meme_sfx_var, font=("Helvetica", 11)).pack(side="left", padx=(0, 28))
 tk.Checkbutton(sfx_box, text="Transition SFX", variable=trans_sfx_var, font=("Helvetica", 11)).pack(side="left")
 
+row_pro = tk.Frame(frame_setup)
+row_pro.pack(fill="x", pady=5)
+tk.Label(row_pro, text="Pro Extras:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
+tweet_var = tk.BooleanVar(value=True)
+tk.Checkbutton(row_pro, text="Comment-Bait Reply Card (Boosts Comments)", variable=tweet_var, font=("Helvetica", 11)).pack(side="left")
+
 def start_clipping():
     src = url_var.get().strip()
     if not src:
@@ -156,6 +162,7 @@ def start_clipping():
     if hi_end_var.get(): extra_flags.append(f"hi_end:{end_sec_var.get().replace('s', '')}")
     if not meme_sfx_var.get(): extra_flags.append("no_meme")
     if not trans_sfx_var.get(): extra_flags.append("no_trans")
+    if tweet_var.get(): extra_flags.append("tweet_card")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)

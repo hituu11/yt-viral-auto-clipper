@@ -11,6 +11,7 @@ HI_START = any(x.startswith("hi_start") for x in sys.argv[1:])
 HI_END = any(x.startswith("hi_end") for x in sys.argv[1:])
 NO_MEME = ("no_meme" in sys.argv[1:])
 NO_TRANS = ("no_trans" in sys.argv[1:])
+TWEET_CARD = ("tweet_card" in sys.argv[1:])
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -265,6 +266,71 @@ bg_tracks = [os.path.join("bg_music", f) for f in os.listdir("bg_music") if f.lo
 
 batch_id, used_hooks, used_sfx = int(time.time()) % 10000, [], []
 os.makedirs("tmp_png", exist_ok=True)
+def detect_face_crop_x(video_path, start_sec, end_sec):
+    try:
+        import cv2
+        cap = cv2.VideoCapture(video_path)
+        w = cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1920.0
+        h = cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 1080.0
+        crop_w = h * 0.78
+        cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        centers = []
+        step = max(1.0, (end_sec - start_sec) / 6.0)
+        t = start_sec + 0.5
+        while t < end_sec:
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
+            ok, frame = cap.read()
+            if ok:
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = cascade.detectMultiScale(gray, 1.15, 5, minSize=(45, 45))
+                if len(faces) > 0:
+                    fx, fy, fw, fh = max(faces, key=lambda r: r[2] * r[3])
+                    centers.append(fx + fw / 2.0)
+            t += step
+        cap.release()
+        if centers:
+            avg_x = sum(centers) / len(centers)
+            x_off = int(max(0, min(w - crop_w, avg_x - crop_w / 2.0)))
+            return f"crop=ih*0.78:ih:{x_off}:0"
+    except Exception:
+        pass
+    return "crop=ih*0.78:ih"
+
+def make_comment_bait(txt):
+    low = txt.lower()
+    if any(w in low for w in ("money", "dollar", "million", "expensive", "pay", "rich")):
+        return "💬 Viewer Take: Would you actually pay that much for this? 👇"
+    if any(w in low for w in ("cook", "food", "pizza", "steak", "eat", "kitchen", "flame")):
+        return "💬 Viewer Take: Rate this dish 1-10 — would you try a bite? 🔥👇"
+    if any(w in low for w in ("crazy", "insane", "never", "secret", "shock")):
+        return "💬 Viewer Take: Wait till the end... did you see that coming?! 👀"
+    return "💬 Viewer Take: Do you agree with this or is this wild? Comment below 👇"
+
+def render_tweet_card(question_text, out_png):
+    font_hdr = get_font(22, "/System/Library/Fonts/HelveticaNeue.ttc")
+    font_body = get_font(26, "/System/Library/Fonts/HelveticaNeue.ttc")
+    words = question_text.split()
+    lines, cur = [], ""
+    for w in words:
+        test = (cur + " " + w).strip()
+        if len(test) <= 44:
+            cur = test
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    lines = lines[:2]
+    card_w, card_h = 920, 128
+    img = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=24, fill=(15, 23, 42, 225), outline=(56, 189, 248, 220), width=3)
+    draw.text((26, 16), "@ViewerReply  •  Trending Comment", font=font_hdr, fill=(56, 189, 248, 255))
+    y_pos = 50
+    for ln in lines:
+        draw.text((26, y_pos), ln, font=font_body, fill=(255, 255, 255, 255))
+        y_pos += 34
+    img.save(out_png)
 
 for i, c in enumerate(clips, 1):
     th = THEMES[(i - 1) % len(THEMES)]
@@ -322,19 +388,27 @@ for i, c in enumerate(clips, 1):
     end_fx = f",fade=t=out:st={max(1.0, round(total_dur - 0.25, 2))}:d=0.25:color=black" if HI_END else ""
     start_fx = ",fade=t=in:st=0:d=0.18:color=white" if HI_START else ""
 
+    crop_expr = detect_face_crop_x(src, c["start"], c["end"])
     fc = (
         f"[0:v]scale=1920:1080,zoompan=z='{t_zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30{t_fade}[tv];"
         f"[1:v]scale=1920:1080,fps=30{m_in}[mv];"
-        "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][stitched_a];"
+        "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
         "[stitched_v]split=2[bg][fg];"
         "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
-        f"[fg]crop=ih*0.78:ih,scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
+        f"[fg]{crop_expr},scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
         f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.12:saturation=1.24,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
         "[v0][4:v]overlay=(W-w)/2:210[v1]"
     )
     last_v = "v1"
+    if TWEET_CARD:
+        tw_png = f"tmp_png/tweet_{i}.png"
+        render_tweet_card(make_comment_bait(clip_txt), tw_png)
+        inputs += ["-i", tw_png]
+        fc += f";[{last_v}][{next_inp}:v]overlay=(W-w)/2:1695[v_tw]"
+        last_v = "v_tw"
+        next_inp += 1
     for idx_c, (cs, ce, ctxt) in enumerate(cap_items, 1):
         cpng = f"tmp_png/cap_{i}_{idx_c}.png"
         render_badge(ctxt, th["cap_fg"], (0,0,0,0), 62, 960, cpng, th.get("font"), boxed=False, hi_fg=th["cap_hi"])
