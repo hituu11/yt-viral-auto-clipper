@@ -174,13 +174,27 @@ def start_clipping():
             root.update()
             root.destroy()
             if (proc.returncode or 0) == 0:
-                subprocess.run(["osascript", "-e", f'display notification "{num_clips} clip(s) saved to Desktop/Viral_Clips!" with title "YT Clipper Done" sound name "Glass"'])
-                res = subprocess.run(["osascript", "-e", f'button returned of (display dialog "✅ {num_clips} new clip(s) saved to Desktop/Viral_Clips" with title "YT Clipper Ready" buttons {{"Close", "Open Folder"}} default button "Open Folder")'], capture_output=True, text=True)
+                done_line = ""
+                try:
+                    for ln in open("run.log"):
+                        if "Done!" in ln:
+                            done_line = ln.strip()
+                except Exception:
+                    pass
+                msg_box = done_line.replace("~/yt_clipper/", "Desktop/Viral_Clips/") if done_line else f"Done! {num_clips} clip(s) saved in Desktop/Viral_Clips/"
+                subprocess.run(["osascript", "-e", f'display notification "{msg_box}" with title "YT Clipper Done" sound name "Glass"'])
+                res = subprocess.run(["osascript", "-e", f'button returned of (display dialog "{msg_box}" with title "YT Clipper Ready" buttons {{"Close", "Open Folder"}} default button "Open Folder")'], capture_output=True, text=True)
                 if "Open Folder" in res.stdout:
                     subprocess.run(["bash", "-c", 'cd ~/Desktop/Viral_Clips && open -R "$(ls -t clip_*.mp4 | head -n 1)"'])
             else:
-                err = subprocess.check_output(["tail", "-n", "8", "run.log"], text=True).replace('"', "'")
-                subprocess.run(["osascript", "-e", f'display dialog "Clipper stopped early:\n\n{err}" with title "YT Clipper Log" buttons {{"Close"}} default button "Close"'])
+                short_err = "Render failed. Check ~/yt_clipper/run.log for details."
+                try:
+                    lines = [ln.strip() for ln in open("run.log") if ln.strip() and not ln.strip().startswith("subprocess.CalledProcessError")]
+                    if lines:
+                        short_err = lines[-1][:180].replace('"', "'")
+                except Exception:
+                    pass
+                subprocess.run(["osascript", "-e", f'display dialog "Stopped: {short_err}" with title "YT Clipper" buttons {{"Close"}} default button "Close"'])
             return
         root.after(400, poll)
 
@@ -192,7 +206,5 @@ tk.Button(btn_row, text="Cancel", width=10, command=root.destroy).pack(side="lef
 tk.Button(btn_row, text="Start Clipping", width=14, command=start_clipping).pack(side="right", padx=8)
 
 tk.Label(frame_setup, text="by Hituu11", font=("Helvetica", 9, "italic"), fg="#FFE600").place(relx=1.0, rely=1.0, anchor="se")
-
-
 
 root.mainloop()

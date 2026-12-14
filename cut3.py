@@ -307,21 +307,22 @@ for i, c in enumerate(clips, 1):
         inputs += ["-stream_loop", "-1", "-i", random.choice(bg_tracks)]
         next_inp += 1
 
-    t_zoom = "1.14" if HI_START else "1.06"
-    t_fade = ",fade=t=out:st={max(0.5, round(TEASER_LEN - 0.18, 2))}:d=0.18:color=white" if HI_START else ""
+    t_zoom = "1.15" if HI_START else "1.06"
+    t_fade = f",fade=t=out:st={max(0.5, round(TEASER_LEN - 0.16, 2))}:d=0.16:color=white" if HI_START else ""
+    m_in = ",fade=t=in:st=0:d=0.18:color=white" if HI_START else ""
     end_start = max(TEASER_LEN + 1.0, round(total_dur - END_FX_SEC, 2))
-    zoom_expr = f"if(between(time,0,{TEASER_LEN}),{t_zoom},if(between(time,{end_start},{total_dur}),1.12,if(between(time,{TEASER_LEN},{round(TEASER_LEN + 2.0, 2)})+between(time,16,18.5),1.04,1.0)))" if HI_END else f"if(between(time,0,{TEASER_LEN}),{t_zoom},if(between(time,{TEASER_LEN},{round(TEASER_LEN + 2.0, 2)})+between(time,16,18.5),1.04,1.0))"
+    zoom_expr = f"if(between(time,0,{TEASER_LEN}),{t_zoom},if(between(time,{end_start},{total_dur}),1.15,if(between(time,{TEASER_LEN},{round(TEASER_LEN + 2.0, 2)})+between(time,16,18.5),1.05,1.0)))" if HI_END else f"if(between(time,0,{TEASER_LEN}),{t_zoom},if(between(time,{TEASER_LEN},{round(TEASER_LEN + 2.0, 2)})+between(time,16,18.5),1.05,1.0))"
     end_fx = f",fade=t=out:st={max(1.0, round(total_dur - 0.25, 2))}:d=0.25:color=black" if HI_END else ""
-    start_fx = ",fade=t=in:st=0:d=0.22:color=white" if HI_START else ""
+    start_fx = ",fade=t=in:st=0:d=0.18:color=white" if HI_START else ""
 
     fc = (
         f"[0:v]scale=1920:1080,zoompan=z='{t_zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30{t_fade}[tv];"
-        "[1:v]scale=1920:1080,fps=30[mv];"
+        f"[1:v]scale=1920:1080,fps=30{m_in}[mv];"
         "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][stitched_a];"
         "[stitched_v]split=2[bg][fg];"
         "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
         f"[fg]crop=ih*0.78:ih,scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
-        f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.10:saturation=1.18,vignette=PI/5{start_fx}{end_fx}[v_base];"
+        f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.12:saturation=1.24,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
         "[v0][4:v]overlay=(W-w)/2:210[v1]"
