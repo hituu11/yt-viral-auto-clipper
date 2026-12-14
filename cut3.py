@@ -9,7 +9,8 @@ TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
 HI_START = any(x.startswith("hi_start") for x in sys.argv[1:])
 HI_END = any(x.startswith("hi_end") for x in sys.argv[1:])
-NO_SFX = ("no_sfx" in sys.argv[1:])
+NO_MEME = ("no_meme" in sys.argv[1:])
+NO_TRANS = ("no_trans" in sys.argv[1:])
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -344,21 +345,24 @@ for i, c in enumerate(clips, 1):
         next_inp += 1
 
     shifted_pop_ms = int(((pop_sec or 0) + TEASER_LEN) * 1000)
-    if NO_SFX:
-        if bg_inp is not None:
-            fc += f";[{bg_inp}:a]volume=0.09[bgm];[stitched_a][bgm]amix=inputs=2:duration=first:normalize=0[a]"
-        else:
-            fc += ";[stitched_a]anull[a]"
-    elif sfx is not None:
-        if bg_inp is not None:
-            fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx];[{bg_inp}:a]volume=0.09[bgm];[stitched_a][osfx][sfx][bgm]amix=inputs=4:duration=first:normalize=0[a]"
-        else:
-            fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx];[stitched_a][osfx][sfx]amix=inputs=3:duration=first:normalize=0[a]"
+    use_meme = (sfx is not None) and (not NO_MEME)
+    use_trans = not NO_TRANS
+    a_pins = ["[stitched_a]"]
+    a_filters = []
+    if use_trans:
+        a_filters.append("[3:a]adelay=120|120,volume=0.80[osfx]")
+        a_pins.append("[osfx]")
+    if use_meme:
+        a_filters.append(f"[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx]")
+        a_pins.append("[sfx]")
+    if bg_inp is not None:
+        a_filters.append(f"[{bg_inp}:a]volume=0.09[bgm]")
+        a_pins.append("[bgm]")
+    if len(a_pins) > 1:
+        prefix = ";" + ";".join(a_filters) + ";"
+        fc += f"{prefix}{''.join(a_pins)}amix=inputs={len(a_pins)}:duration=first:normalize=0[a]"
     else:
-        if bg_inp is not None:
-            fc += f";[3:a]adelay=120|120,volume=0.80[osfx];[{bg_inp}:a]volume=0.09[bgm];[stitched_a][osfx][bgm]amix=inputs=3:duration=first:normalize=0[a]"
-        else:
-            fc += ";[3:a]adelay=120|120,volume=0.80[osfx];[stitched_a][osfx]amix=inputs=2:duration=first:normalize=0[a]"
+        fc += ";[stitched_a]anull[a]"
 
     os.makedirs(os.path.expanduser("~/Desktop/Viral_Clips"), exist_ok=True)
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
