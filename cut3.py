@@ -41,6 +41,15 @@ def parse_srt(path):
 
 def transcribe_local(video_path):
     set_progress(35, "Transcribing voice with Whisper...")
+    clean_wav = "tmp_png/clean_whisper.wav"
+    os.makedirs("tmp_png", exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0",
+         "-i", video_path, "-vn", "-ac", "1", "-ar", "16000", clean_wav],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    if os.path.exists(clean_wav) and os.path.getsize(clean_wav) > 1024:
+        video_path = clean_wav
     print("Transcribing voice with Whisper (tiny)...")
     import whisper
     model = whisper.load_model("tiny")
@@ -468,7 +477,7 @@ for i, c in enumerate(clips, 1):
         sc = build_social_caption(clip_txt, hook_txt)
         social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
-    subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
+    subprocess.run(["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
 
 import shutil
 for f in os.listdir("."):
