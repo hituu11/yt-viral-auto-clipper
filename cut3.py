@@ -90,12 +90,12 @@ def build_social_comment_card(out_path="tmp_png/reply_card.png"):
 
     # Pure white bubble + bottom-left speech tail
     d = ImageDraw.Draw(canvas)
-    d.rounded_rectangle((x0, y0, x1, y1), radius=24, fill=(255, 255, 255, 252))
-    d.polygon([(x0 + 34, y1 - 2), (x0 + 68, y1 - 2), (x0 + 30, y1 + tail_h)], fill=(255, 255, 255, 252))
+    d.rounded_rectangle((x0, y0, x1, y1), radius=24, fill=(255, 255, 255, 255))
+    d.polygon([(x0 + 34, y1 - 2), (x0 + 68, y1 - 2), (x0 + 30, y1 + tail_h)], fill=(255, 255, 255, 255))
 
     # Circular avatar on left
     ax, ay, ar = x0 + 24, y0 + 38, 30
-    av_color = random.choice([(254, 44, 85, 255), (37, 244, 238, 255), (32, 35, 48, 255), (96, 80, 220, 255)])
+    av_color = random.choice([(22, 24, 35, 255), (85, 85, 85, 255), (254, 44, 85, 255), (55, 55, 55, 255)])
     d.ellipse((ax, ay, ax + ar * 2, ay + ar * 2), fill=av_color)
     d.text((ax + 19, ay + 14), user[0].upper(), font=load_font(28, bold=True), fill=(255, 255, 255, 255))
 
@@ -104,7 +104,7 @@ def build_social_comment_card(out_path="tmp_png/reply_card.png"):
     d.text((tx, y0 + 24), f"Reply to {user}'s comment", font=load_font(20, bold=False), fill=(115, 117, 128, 255))
     ty = y0 + 58
     for ln in body_lines:
-        d.text((tx, ty), ln, font=load_font(28, bold=True), fill=(22, 24, 35, 255))
+        d.text((tx, ty), ln, font=load_font(28, bold=True), fill=(255, 255, 255, 255))
         ty += 34
 
     # Mix of slight tilt, semi-tilt, and half-tilt angles
@@ -466,7 +466,7 @@ def render_tweet_card(question_text, out_png):
     card_w, card_h = 520, 104
     img = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=18, fill=(15, 23, 42, 225), outline=(56, 189, 248, 220), width=2)
+    draw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=18, fill=(255, 255, 255, 255), outline=(56, 189, 248, 220), width=2)
     draw.text((18, 12), "@ViewerReply", font=font_hdr, fill=(56, 189, 248, 255))
     y_pos = 40
     for ln in lines:
