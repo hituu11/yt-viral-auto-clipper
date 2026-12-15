@@ -38,6 +38,48 @@ def set_progress(pct, msg):
 set_progress(5, "Starting clipper...")
 is_local = os.path.exists(os.path.expanduser(source_arg))
 
+
+def build_social_comment_card(out_path="tmp_png/reply_card.png"):
+    import random
+    from PIL import Image, ImageDraw, ImageFont
+    styles = [
+        ((24, 24, 24, 242), (255, 255, 255, 255), (170, 170, 170, 255), (255, 75, 75, 255)),
+        ((255, 255, 255, 246), (22, 24, 35, 255), (115, 117, 128, 255), (254, 44, 85, 255)),
+        ((38, 38, 38, 244), (250, 250, 250, 255), (168, 168, 168, 255), (255, 48, 64, 255)),
+    ]
+    handles = ["@rohan.clips", "@mira_scrolls", "@devon.wav", "@samir.edits", "@tessa_irl", "@kiran.plays"]
+    lines = [
+        "bro really said that with a straight face",
+        "wait am i the only one who caught that",
+        "no way this actually worked lol",
+        "nah he had a point tho ngl",
+        "why did nobody stop him",
+        "rewound that part like 3 times",
+    ]
+    spots = [(36, 150), (520, 165), (48, 290), (495, 310), (70, 440)]
+    bg, fg, muted, heart = random.choice(styles)
+    handle = random.choice(handles)
+    text = random.choice(lines)
+    likes = random.choice(["1.2K", "842", "4.7K", "319", "2.9K"])
+    w, h = 500, 132
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((4, 4, w - 4, h - 4), radius=24, fill=bg)
+    d.ellipse((22, 32, 78, 88), fill=(random.randint(70, 210), random.randint(70, 210), random.randint(90, 230), 255))
+    font_fn = lambda sz: next(
+        (ImageFont.truetype(fp, sz) for fp in ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Helvetica.ttc") if os.path.exists(fp)),
+        ImageFont.load_default(),
+    )
+    d.text((41, 44), handle[1].upper(), font=font_fn(26), fill=(255, 255, 255, 255))
+    d.text((96, 24), f"{handle} · 2h", font=font_fn(20), fill=muted)
+    d.text((96, 56), text, font=font_fn(22), fill=fg)
+    d.text((w - 86, 24), f"♥ {likes}", font=font_fn(18), fill=heart)
+    tilted = img.rotate(random.choice([-6, -4.5, -3, 3, 4.5, 6]), resample=Image.BICUBIC, expand=True)
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    tilted.save(out_path)
+    x, y = random.choice(spots)
+    return out_path, x, y
+
 def parse_srt(path):
     if not path or not os.path.exists(path): return []
     entries = []
