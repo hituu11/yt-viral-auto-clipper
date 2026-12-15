@@ -18,7 +18,7 @@ Turn YouTube videos, YouTube Live Streams, or local video files into high-retent
 1. Install FFmpeg and Python via Homebrew:
    brew install ffmpeg python python-tk@3.15
 2. Clone this repository and run the 1-click installer:
-   git clone https://github.com
+   git clone https://github.com/hituu11/yt-viral-auto-clipper.git
    cd yt-viral-auto-clipper
    ./install_mac_app.sh
 3. Double-click **YT Clipper.app** on your Desktop (finished clips save automatically to `Desktop/Viral_Clips`).
