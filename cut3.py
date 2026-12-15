@@ -373,7 +373,7 @@ for i, c in enumerate(clips, 1):
     hook = make_hook(clip_txt, i - 1, used_hooks); used_hooks.append(hook)
 
     TEASER_LEN = START_FX_SEC if HI_START else 2.5
-    teaser_start = max(float(c["start"]) + 4.0, min(float(c["end"]) - TEASER_LEN - 0.5, float(c["start"]) + pop_sec - 0.5))
+    teaser_start = max(float(c["start"]) + 4.0, min(float(c["end"]) - TEASER_LEN - 0.5, float(c["start"]) + (pop_sec or 0.0) - 0.5))
     total_dur = round((c["end"] - c["start"]) + TEASER_LEN, 2)
 
     hook_png = f"tmp_png/hook_{i}.png"
