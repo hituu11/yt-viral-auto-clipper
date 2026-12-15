@@ -39,15 +39,12 @@ set_progress(5, "Starting clipper...")
 is_local = os.path.exists(os.path.expanduser(source_arg))
 
 
+
 def build_social_comment_card(out_path="tmp_png/reply_card.png"):
-    import random
-    from PIL import Image, ImageDraw, ImageFont
-    styles = [
-        ((24, 24, 24, 242), (255, 255, 255, 255), (170, 170, 170, 255), (255, 75, 75, 255)),
-        ((255, 255, 255, 246), (22, 24, 35, 255), (115, 117, 128, 255), (254, 44, 85, 255)),
-        ((38, 38, 38, 244), (250, 250, 250, 255), (168, 168, 168, 255), (255, 48, 64, 255)),
-    ]
-    handles = ["@rohan.clips", "@mira_scrolls", "@devon.wav", "@samir.edits", "@tessa_irl", "@kiran.plays"]
+    import random, textwrap
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+    users = ["rohan.clips", "mira_scrolls", "devon.wav", "samir.edits", "tessa_irl", "kiran.plays"]
     lines = [
         "bro really said that with a straight face",
         "wait am i the only one who caught that",
@@ -56,28 +53,75 @@ def build_social_comment_card(out_path="tmp_png/reply_card.png"):
         "why did nobody stop him",
         "rewound that part like 3 times",
     ]
-    spots = [(36, 150), (520, 165), (48, 290), (495, 310), (70, 440)]
-    bg, fg, muted, heart = random.choice(styles)
-    handle = random.choice(handles)
-    text = random.choice(lines)
-    likes = random.choice(["1.2K", "842", "4.7K", "319", "2.9K"])
-    w, h = 500, 132
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((4, 4, w - 4, h - 4), radius=24, fill=bg)
-    d.ellipse((22, 32, 78, 88), fill=(random.randint(70, 210), random.randint(70, 210), random.randint(90, 230), 255))
-    font_fn = lambda sz: next(
-        (ImageFont.truetype(fp, sz) for fp in ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Helvetica.ttc") if os.path.exists(fp)),
-        ImageFont.load_default(),
-    )
-    d.text((41, 44), handle[1].upper(), font=font_fn(26), fill=(255, 255, 255, 255))
-    d.text((96, 24), f"{handle} · 2h", font=font_fn(20), fill=muted)
-    d.text((96, 56), text, font=font_fn(22), fill=fg)
-    d.text((w - 86, 24), f"♥ {likes}", font=font_fn(18), fill=heart)
-    tilted = img.rotate(random.choice([-6, -4.5, -3, 3, 4.5, 6]), resample=Image.BICUBIC, expand=True)
+    user = random.choice(users)
+    body_lines = textwrap.wrap(random.choice(lines), width=27)[:2]
+
+    def load_font(size, bold=False):
+        paths = (
+            [
+                "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+                "/System/Library/Fonts/HelveticaNeue.ttc",
+                "/System/Library/Fonts/Supplemental/Arial.ttf",
+            ]
+            if bold
+            else [
+                "/System/Library/Fonts/Supplemental/Arial.ttf",
+                "/System/Library/Fonts/HelveticaNeue.ttc",
+                "/System/Library/Fonts/Helvetica.ttc",
+            ]
+        )
+        for fp in paths:
+            if os.path.exists(fp):
+                return ImageFont.truetype(fp, size)
+        return ImageFont.load_default()
+
+    pad = 24
+    bw, bh = 520, 150 + (len(body_lines) - 1) * 34
+    tail_h = 22
+    canvas = Image.new("RGBA", (bw + pad * 2, bh + tail_h + pad * 2), (0, 0, 0, 0))
+
+    # Soft drop shadow matching TikTok's pinned reply sticker
+    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    x0, y0, x1, y1 = pad, pad, pad + bw, pad + bh
+    sd.rounded_rectangle((x0, y0 + 5, x1, y1 + 5), radius=24, fill=(0, 0, 0, 88))
+    sd.polygon([(x0 + 34, y1 + 3), (x0 + 68, y1 + 3), (x0 + 30, y1 + tail_h + 4)], fill=(0, 0, 0, 88))
+    canvas = Image.alpha_composite(canvas, shadow.filter(ImageFilter.GaussianBlur(9)))
+
+    # Pure white bubble + bottom-left speech tail
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle((x0, y0, x1, y1), radius=24, fill=(255, 255, 255, 252))
+    d.polygon([(x0 + 34, y1 - 2), (x0 + 68, y1 - 2), (x0 + 30, y1 + tail_h)], fill=(255, 255, 255, 252))
+
+    # Circular avatar on left
+    ax, ay, ar = x0 + 24, y0 + 38, 30
+    av_color = random.choice([(254, 44, 85, 255), (37, 244, 238, 255), (32, 35, 48, 255), (96, 80, 220, 255)])
+    d.ellipse((ax, ay, ax + ar * 2, ay + ar * 2), fill=av_color)
+    d.text((ax + 19, ay + 14), user[0].upper(), font=load_font(28, bold=True), fill=(255, 255, 255, 255))
+
+    # Muted header + bold dark TikTok comment text
+    tx = ax + ar * 2 + 20
+    d.text((tx, y0 + 24), f"Reply to {user}'s comment", font=load_font(20, bold=False), fill=(115, 117, 128, 255))
+    ty = y0 + 58
+    for ln in body_lines:
+        d.text((tx, ty), ln, font=load_font(28, bold=True), fill=(22, 24, 35, 255))
+        ty += 34
+
+    # Mix of slight tilt, semi-tilt, and half-tilt angles
+    angle = random.choice([-18, -11, -5, 5, 11, 18])
+    tilted = canvas.rotate(angle, resample=Image.BICUBIC, expand=True)
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     tilted.save(out_path)
-    x, y = random.choice(spots)
+
+    # Random band across top, middle, and bottom on a 1080x1920 vertical frame
+    band = random.choice(["top", "middle", "bottom"])
+    y_ranges = {
+        "top": (190, 390),
+        "middle": (760, 1040),
+        "bottom": (1280, 1510),
+    }
+    x = random.randint(36, 440)
+    y = random.randint(*y_ranges[band])
     return out_path, x, y
 
 def parse_srt(path):
