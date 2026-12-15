@@ -245,7 +245,8 @@ def start_clipping():
             else:
                 short_err = "Render failed. Check ~/yt_clipper/run.log for details."
                 try:
-                    lines = [ln.strip() for ln in open("run.log") if ln.strip() and not ln.strip().startswith("subprocess.CalledProcessError")]
+                    skip = ("subprocess.CalledProcessError", "output=stdout", "raise CalledProcessError", "return run(")
+                    lines = [ln.strip() for ln in open("run.log") if ln.strip() and not any(k in ln for k in skip)]
                     if lines:
                         short_err = lines[-1][:180].replace('"', "'")
                 except Exception:
