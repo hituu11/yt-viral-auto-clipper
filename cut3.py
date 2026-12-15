@@ -18,6 +18,17 @@ END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith(
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 
 os.chdir(os.path.expanduser("~/yt_clipper"))
+def purge_broken_sources():
+    for fname in os.listdir("."):
+        if fname.startswith("source_") and (fname.endswith(".mp4") or ".part" in fname):
+            chk = subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", fname],
+                capture_output=True, text=True
+            )
+            if chk.returncode != 0 or not chk.stdout.strip() or ".part" in fname:
+                os.remove(fname)
+purge_broken_sources()
+
 def set_progress(pct, msg):
     try:
         with open("progress.txt", "w") as pf:
@@ -353,15 +364,28 @@ def render_tweet_card(question_text, out_png):
     if cur:
         lines.append(cur)
     lines = lines[:2]
-    card_w, card_h = 920, 128
+    font_hdr = get_font(18, "/System/Library/Fonts/HelveticaNeue.ttc")
+    font_body = get_font(20, "/System/Library/Fonts/HelveticaNeue.ttc")
+    lines, cur = [], ""
+    for w in words:
+        test = (cur + " " + w).strip()
+        if len(test) <= 34:
+            cur = test
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    lines = lines[:2]
+    card_w, card_h = 520, 104
     img = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=24, fill=(15, 23, 42, 225), outline=(56, 189, 248, 220), width=3)
-    draw.text((26, 16), "@ViewerReply  •  Trending Comment", font=font_hdr, fill=(56, 189, 248, 255))
-    y_pos = 50
+    draw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=18, fill=(15, 23, 42, 225), outline=(56, 189, 248, 220), width=2)
+    draw.text((18, 12), "@ViewerReply", font=font_hdr, fill=(56, 189, 248, 255))
+    y_pos = 40
     for ln in lines:
-        draw.text((26, y_pos), ln, font=font_body, fill=(255, 255, 255, 255))
-        y_pos += 34
+        draw.text((18, y_pos), ln, font=font_body, fill=(255, 255, 255, 255))
+        y_pos += 26
     img.save(out_png)
 
 for i, c in enumerate(clips, 1):
@@ -391,7 +415,7 @@ for i, c in enumerate(clips, 1):
         for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
     cap_items = cap_items[:220]
 
-    open_candidates = [f for f in memes if "whoosh" in os.path.basename(f).lower()] or memes
+    open_candidates = [f for f in memes if any(k in os.path.basename(f).lower() for k in ("boom", "nani", "damage", "bruh", "airhorn", "metal_pipe", "thunder"))] or memes
     open_sfx = random.choice(open_candidates)
     if sfx is None and HI_END:
         end_pool = [f for f in memes if any(k in os.path.basename(f).lower() for k in ("boom", "dun", "victory", "tada", "nani"))] or memes
@@ -431,14 +455,14 @@ for i, c in enumerate(clips, 1):
         f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.12:saturation=1.24,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
-        "[v0][4:v]overlay=(W-w)/2:210[v1]"
+        "[v0][4:v]overlay=(W-w)/2:220[v1]"
     )
     last_v = "v1"
     if TWEET_CARD:
         tw_png = f"tmp_png/tweet_{i}.png"
         render_tweet_card(make_comment_bait(clip_txt), tw_png)
         inputs += ["-i", tw_png]
-        fc += f";[{last_v}][{next_inp}:v]overlay=(W-w)/2:1695[v_tw]"
+        fc += f";[{last_v}][{next_inp}:v]overlay=28:36[v_tw]"
         last_v = "v_tw"
         next_inp += 1
     for idx_c, (cs, ce, ctxt) in enumerate(cap_items, 1):
@@ -446,7 +470,7 @@ for i, c in enumerate(clips, 1):
         render_badge(ctxt, th["cap_fg"], (0,0,0,0), 62, 960, cpng, th.get("font"), boxed=False, hi_fg=th["cap_hi"])
         inputs += ["-i", cpng]
         nxt_v = f"v{idx_c + 1}"
-        fc += f";[{last_v}][{next_inp}:v]overlay=(W-w)/2:1520:enable='between(t,{cs},{ce})'[{nxt_v}]"
+        fc += f";[{last_v}][{next_inp}:v]overlay=(W-w)/2:1510:enable='between(t,{cs},{ce})'[{nxt_v}]"
         last_v = nxt_v
         next_inp += 1
 
@@ -456,7 +480,7 @@ for i, c in enumerate(clips, 1):
     a_pins = ["[stitched_a]"]
     a_filters = []
     if use_trans:
-        a_filters.append("[3:a]adelay=120|120,volume=0.80[osfx]")
+        a_filters.append("[3:a]atrim=0:1.2,asetpts=PTS-STARTPTS,highpass=f=110,acompressor=threshold=-16dB:ratio=6:makeup=4,adelay=80|80,volume=1.15[osfx]")
         a_pins.append("[osfx]")
     if use_meme:
         a_filters.append(f"[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx]")
@@ -477,7 +501,11 @@ for i, c in enumerate(clips, 1):
         sc = build_social_caption(clip_txt, "")
         social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
-    subprocess.run(["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-pix_fmt", "yuv420p", "-c:a", "aac", out], check=True)
+    ff_base = ["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]"]
+    try:
+        subprocess.run(ff_base + ["-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-pix_fmt", "yuv420p", "-c:a", "aac", out], check=True)
+    except subprocess.CalledProcessError:
+        subprocess.run(ff_base + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", out], check=True)
 
 import shutil
 for f in os.listdir("."):
