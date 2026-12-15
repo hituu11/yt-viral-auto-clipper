@@ -427,7 +427,7 @@ for i, c in enumerate(clips, 1):
         "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
         "[stitched_v]split=2[bg][fg];"
         "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
-        f"[fg]{crop_expr},scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1385:fps=30[fg_wide];"
+        f"[fg]{crop_expr},scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1384:fps=30[fg_wide];"
         f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.12:saturation=1.24,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
@@ -477,7 +477,7 @@ for i, c in enumerate(clips, 1):
         sc = build_social_caption(clip_txt, "")
         social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
-    subprocess.run(["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
+    subprocess.run(["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-pix_fmt", "yuv420p", "-c:a", "aac", out], check=True)
 
 import shutil
 for f in os.listdir("."):
