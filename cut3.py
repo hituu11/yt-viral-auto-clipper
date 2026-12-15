@@ -474,7 +474,7 @@ for i, c in enumerate(clips, 1):
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
     set_progress(40 + int((i - 1) * (50 / max(1, len(clips)))), f"Rendering Clip {i}/{len(clips)} ({int(40 + (i - 1) * (50 / max(1, len(clips))))}%)...")
     if GEN_CAPTIONS:
-        sc = build_social_caption(clip_txt, hook_txt)
+        sc = build_social_caption(clip_txt, "")
         social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     subprocess.run(["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]", "-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-c:a", "aac", out], check=True)
