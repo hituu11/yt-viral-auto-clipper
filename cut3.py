@@ -532,12 +532,12 @@ for i, c in enumerate(clips, 1):
 
     crop_expr = detect_face_crop_x(src, c["start"], c["end"])
     fc = (
-        f"[0:v]scale=1920:1080,zoompan=z='{t_zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30{t_fade}[tv];"
+        f"[0:v]scale=trunc(1920*{t_zoom}/2)*2:trunc(1080*{t_zoom}/2)*2,crop=1920:1080,fps=30{t_fade}[tv];"
         f"[1:v]scale=1920:1080,fps=30{m_in}[mv];"
         "[tv]setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1[tv_n];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0_n];[mv]setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1[mv_n];[1:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a1_n];[tv_n][a0_n][mv_n][a1_n]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
         "[stitched_v]split=2[bg][fg];"
         "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
-        f"[fg]{crop_expr},scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1384:fps=30[fg_wide];"
+        f"[fg]{crop_expr},scale=1080:1384:force_original_aspect_ratio=increase,crop=1080:1384,fps=30,setpts=PTS-STARTPTS[fg_wide];"
         f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.12:saturation=1.24,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
