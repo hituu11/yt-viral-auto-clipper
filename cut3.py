@@ -8,6 +8,7 @@ CLIP_COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
 IS_LIVE = any(x.startswith("live") for x in sys.argv[1:])
 HI_START = any(x.startswith("hi_start") for x in sys.argv[1:])
+BG_VOL = next((max(0.0, min(1.0, float(x.split(":", 1)[1]) / 100.0)) for x in sys.argv[1:] if x.startswith("bg_vol:")), 0.06)
 HI_END = any(x.startswith("hi_end") for x in sys.argv[1:])
 NO_MEME = ("no_meme" in sys.argv[1:])
 NO_TRANS = ("no_trans" in sys.argv[1:])
