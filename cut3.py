@@ -566,7 +566,7 @@ for i, c in enumerate(clips, 1):
     a_pins = ["[stitched_a]"]
     a_filters = []
     if use_trans:
-        a_filters.append("[3:a]atrim=0:1.2,asetpts=PTS-STARTPTS,highpass=f=110,acompressor=threshold=-16dB:ratio=6:makeup=4,adelay=80|80,volume=1.15[osfx]")
+        a_filters.append("[3:a]atrim=0:1.2,asetpts=PTS-STARTPTS,setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1,asetpts=PTS-STARTPTS,highpass=f=110,acompressor=threshold=-16dB:ratio=6:makeup=4,adelay=80|80,volume=1.15[osfx]")
         a_pins.append("[osfx]")
     if use_meme:
         a_filters.append(f"[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx]")
