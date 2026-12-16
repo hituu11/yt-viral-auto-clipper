@@ -534,7 +534,7 @@ for i, c in enumerate(clips, 1):
     fc = (
         f"[0:v]scale=1920:1080,zoompan=z='{t_zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30{t_fade}[tv];"
         f"[1:v]scale=1920:1080,fps=30{m_in}[mv];"
-        "[tv][0:a][mv][1:a]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
+        "[tv]setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1[tv_n];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0_n];[mv]setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1[mv_n];[1:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a1_n];[tv_n][a0_n][mv_n][a1_n]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
         "[stitched_v]split=2[bg][fg];"
         "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
         f"[fg]{crop_expr},scale=1080:-2,zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1384:fps=30[fg_wide];"
@@ -566,7 +566,7 @@ for i, c in enumerate(clips, 1):
     a_pins = ["[stitched_a]"]
     a_filters = []
     if use_trans:
-        a_filters.append("[3:a]atrim=0:1.2,asetpts=PTS-STARTPTS,setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1,asetpts=PTS-STARTPTS,highpass=f=110,acompressor=threshold=-16dB:ratio=6:makeup=4,adelay=80|80,volume=1.15[osfx]")
+        a_filters.append("[3:a]atrim=0:1.2,asetpts=PTS-STARTPTS,highpass=f=110,acompressor=threshold=-16dB:ratio=6:makeup=4,adelay=80|80,volume=1.15[osfx]")
         a_pins.append("[osfx]")
     if use_meme:
         a_filters.append(f"[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx]")
