@@ -83,7 +83,7 @@ row_dur = tk.Frame(frame_setup)
 row_dur.pack(fill="x", pady=5)
 tk.Label(row_dur, text="Clip Length:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
 dur_var = tk.StringVar(value="60 Seconds (1 Min)")
-dur_cb = ttk.Combobox(row_dur, textvariable=dur_var, values=["30 Seconds", "60 Seconds (1 Min)", "90 Seconds (1.5 Min)", "120 Seconds (2 Min)", "Custom Seconds..."], state="readonly", width=24)
+dur_cb = ttk.Combobox(row_dur, textvariable=dur_var, values=["15 Seconds", "30 Seconds", "60 Seconds (1 Min)", "90 Seconds (1.5 Min)", "120 Seconds (2 Min)", "Custom Seconds..."], state="readonly", width=24)
 dur_cb.pack(side="right")
 
 row_cust = tk.Frame(frame_setup)
@@ -173,7 +173,8 @@ def start_clipping():
         return
     num_clips = cnt_var.get().split()[0]
     if dur_var.get().startswith("Custom"):
-        target_sec = cust_var.get().strip() or "60"
+        raw_c = cust_var.get().strip()
+        target_sec = str(max(10, int(raw_c))) if raw_c.isdigit() else "45"
     else:
         target_sec = dur_var.get().split()[0]
     live_flag = f"live:{live_var.get().split()[0]}" if mode_var.get() == "YouTube Live Stream" else "vod"
