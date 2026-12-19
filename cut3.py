@@ -203,12 +203,30 @@ else:
     srt_file = next((f for f in os.listdir(".") if f.startswith("subs") and f.endswith(".srt")), None)
     all_subs = parse_srt(srt_file)
 
+    dl_offset = 0
+    sec_args = []
+    if "-" in RANGE_ARG:
+        rs_dl, re_dl = RANGE_ARG.split("-", 1)
+        ps_dl, pe_dl = parse_ts(rs_dl), parse_ts(re_dl)
+        if ps_dl is not None or pe_dl is not None:
+            s_sec = max(0, ps_dl or 0)
+            e_sec = min(duration, pe_dl) if (pe_dl is not None and pe_dl > s_sec + 10) else duration
+            dl_offset = s_sec
+            sec_args = ["--download-sections", f"*{s_sec}-{e_sec}", "--force-keyframes-at-cuts"]
+            vid_id = f"{vid_id}_{s_sec}_{e_sec}"
+            duration = max(10, e_sec - s_sec)
+            if all_subs:
+                all_subs = [(max(0.0, t1 - dl_offset), max(0.0, t2 - dl_offset), txt) for t1, t2, txt in all_subs if t2 > s_sec and t1 < e_sec]
+            if heatmap:
+                heatmap = [{"start_time": max(0, h["start_time"] - dl_offset), "end_time": max(0, h["end_time"] - dl_offset), "value": h.get("value", 0)} for h in heatmap if h["end_time"] > s_sec and h["start_time"] < e_sec]
+            RANGE_ARG = f"0-{duration}"
+
     src = f"source_{vid_id}.mp4"
     if os.path.exists("source.mp4") and not os.path.exists(src): os.rename("source.mp4", src)
     if not os.path.exists(src):
-        set_progress(30, "Downloading source video...")
-        print("2. Downloading source video...")
-        subprocess.run(["yt-dlp", "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]", "-o", src, source_arg], check=True)
+        set_progress(30, "Downloading video section..." if sec_args else "Downloading source video...")
+        print("2. Downloading video section..." if sec_args else "2. Downloading source video...")
+        subprocess.run(["yt-dlp", *sec_args, "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]", "-o", src, source_arg], check=True)
     if not all_subs:
         all_subs = transcribe_local(src)
 
