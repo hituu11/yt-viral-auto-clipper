@@ -536,13 +536,13 @@ for i, c in enumerate(clips, 1):
 
     crop_expr = detect_face_crop_x(src, c["start"], c["end"])
     fc = (
-        f"[0:v]scale=trunc(1920*{t_zoom}/2)*2:trunc(1080*{t_zoom}/2)*2,crop=1920:1080,fps=30{t_fade}[tv];"
-        f"[1:v]scale=1920:1080,fps=30{m_in}[mv];"
-        "[tv]setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1[tv_n];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0_n];[mv]setpts=PTS-STARTPTS,fps=30,format=yuv420p,setsar=1[mv_n];[1:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a1_n];[tv_n][a0_n][mv_n][a1_n]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
+        f"[0:v]scale=trunc(1920*{t_zoom}/2)*2:trunc(1080*{t_zoom}/2)*2:flags=lanczos,crop=1920:1080,fps=60{t_fade}[tv];"
+        f"[1:v]scale=1920:1080:flags=lanczos,fps=60{m_in}[mv];"
+        "[tv]setpts=PTS-STARTPTS,fps=60,format=yuv420p,setsar=1[tv_n];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0_n];[mv]setpts=PTS-STARTPTS,fps=60,format=yuv420p,setsar=1[mv_n];[1:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a1_n];[tv_n][a0_n][mv_n][a1_n]concat=n=2:v=1:a=1[stitched_v][raw_a];[raw_a]highpass=f=85,dynaudnorm=f=150:g=15[stitched_a];"
         "[stitched_v]split=2[bg][fg];"
-        "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
-        f"[fg]{crop_expr},scale=1080:1384:force_original_aspect_ratio=increase,crop=1080:1384,fps=30,setpts=PTS-STARTPTS[fg_wide];"
-        f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.12:saturation=1.24,vignette=PI/5{start_fx}{end_fx}[v_base];"
+        "[bg]scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,gblur=sigma=24,eq=brightness=-0.12[bg_blur];"
+        f"[fg]{crop_expr},scale=1080:1384:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1384,unsharp=5:5:0.65:5:5:0.0,fps=60,setpts=PTS-STARTPTS[fg_wide];"
+        f"[bg_blur][fg_wide]overlay=(W-w)/2:(H-h)/2,eq=contrast=1.14:saturation=1.26:brightness=0.01,vignette=PI/5{start_fx}{end_fx}[v_base];"
         f"color=c={th['cap_hi']}:s=1080x14[bar];"
         f"[v_base][bar]overlay=x='-W+(W*t/{total_dur})':y=H-14:shortest=1[v0];"
         "[v0][4:v]overlay=(W-w)/2:220[v1]"
@@ -576,7 +576,7 @@ for i, c in enumerate(clips, 1):
         a_filters.append(f"[2:a]adelay={shifted_pop_ms}|{shifted_pop_ms},volume=1.20[sfx]")
         a_pins.append("[sfx]")
     if bg_inp is not None:
-        a_filters.append(f"[{bg_inp}:a]volume=0.09[bgm]")
+        a_filters.append(f"[{bg_inp}:a]volume={BG_VOL:.3f}[bgm]")
         a_pins.append("[bgm]")
     if len(a_pins) > 1:
         prefix = ";" + ";".join(a_filters) + ";"
@@ -593,9 +593,9 @@ for i, c in enumerate(clips, 1):
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     ff_base = ["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]"]
     try:
-        subprocess.run(ff_base + ["-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "5M", "-pix_fmt", "yuv420p", "-c:a", "aac", out], check=True)
+        subprocess.run(ff_base + ["-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "14M", "-maxrate", "16M", "-bufsize", "28M", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k", out], check=True)
     except subprocess.CalledProcessError:
-        subprocess.run(ff_base + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", out], check=True)
+        subprocess.run(ff_base + ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k", out], check=True)
 
 import shutil
 for f in os.listdir("."):
