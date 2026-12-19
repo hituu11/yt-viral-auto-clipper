@@ -14,6 +14,8 @@ NO_MEME = ("no_meme" in sys.argv[1:])
 NO_TRANS = ("no_trans" in sys.argv[1:])
 TWEET_CARD = ("tweet_card" in sys.argv[1:])
 GEN_CAPTIONS = ("gen_captions" in sys.argv[1:])
+CAP_MODE = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("cap_mode:")), "video")
+CUSTOM_CAP = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("custom_cap:")), "")
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -464,16 +466,7 @@ def render_tweet_card(question_text, out_png):
     if cur:
         lines.append(cur)
     lines = lines[:2]
-    card_w, card_h = 520, 104
-    img = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([0, 0, card_w - 1, card_h - 1], radius=18, fill=(255, 255, 255, 255), outline=(56, 189, 248, 220), width=2)
-    draw.text((18, 12), "@ViewerReply", font=font_hdr, fill=(56, 189, 248, 255))
-    y_pos = 40
-    for ln in lines:
-        draw.text((18, y_pos), ln, font=font_body, fill=(255, 255, 255, 255))
-        y_pos += 26
-    img.save(out_png)
+    build_social_comment_card(out_png)
 
 for i, c in enumerate(clips, 1):
     th = THEMES[(i - 1) % len(THEMES)]
@@ -491,16 +484,26 @@ for i, c in enumerate(clips, 1):
     render_badge(hook, th["hook_fg"], th["hook_bg"], 50, 960, hook_png, th.get("font"), boxed=True)
 
     cap_items = []
-    for t1, t2, txt in all_subs:
-        if t2 < c["start"] or t1 > c["end"]: continue
-        s1 = max(TEASER_LEN, (t1 - c["start"]) + TEASER_LEN)
-        s2 = min(total_dur, (t2 - c["start"]) + TEASER_LEN)
-        if s2 - s1 < 0.25: continue
-        words = txt.upper().split()
+    if CAP_MODE == "off":
+        cap_items = []
+    elif CAP_MODE == "custom" and CUSTOM_CAP.strip():
+        words = CUSTOM_CAP.strip().upper().split()
         chunks = [" ".join(words[j:j+3]) for j in range(0, len(words), 3)]
-        step = (s2 - s1) / max(1, len(chunks))
-        for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
-    cap_items = cap_items[:220]
+        span = max(1.0, total_dur - TEASER_LEN - 0.5)
+        step = span / max(1, len(chunks))
+        for k, ch in enumerate(chunks):
+            cap_items.append((round(TEASER_LEN + k*step, 2), round(TEASER_LEN + (k+1)*step, 2), ch))
+    else:
+        for t1, t2, txt in all_subs:
+            if t2 < c["start"] or t1 > c["end"]: continue
+            s1 = max(TEASER_LEN, (t1 - c["start"]) + TEASER_LEN)
+            s2 = min(total_dur, (t2 - c["start"]) + TEASER_LEN)
+            if s2 - s1 < 0.25: continue
+            words = txt.upper().split()
+            chunks = [" ".join(words[j:j+3]) for j in range(0, len(words), 3)]
+            step = (s2 - s1) / max(1, len(chunks))
+            for k, ch in enumerate(chunks): cap_items.append((round(s1 + k*step, 2), round(s1 + (k+1)*step, 2), ch))
+        cap_items = cap_items[:220]
 
     open_candidates = [f for f in memes if any(k in os.path.basename(f).lower() for k in ("boom", "nani", "damage", "bruh", "airhorn", "metal_pipe", "thunder"))] or memes
     open_sfx = random.choice(open_candidates)

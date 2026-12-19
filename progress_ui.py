@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("540x480")
+root.geometry("540x565")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -126,6 +126,32 @@ trans_sfx_var = tk.BooleanVar(value=True)
 tk.Checkbutton(sfx_box, text="Meme SFX", variable=meme_sfx_var, font=("Helvetica", 11)).pack(side="left", padx=(0, 28))
 tk.Checkbutton(sfx_box, text="Transition SFX", variable=trans_sfx_var, font=("Helvetica", 11)).pack(side="left")
 
+row_cap = tk.Frame(frame_setup)
+row_cap.pack(fill="x", pady=5)
+tk.Label(row_cap, text="Video Captions:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+cap_mode_var = tk.StringVar(value="According to Video")
+cap_mode_cb = ttk.Combobox(row_cap, textvariable=cap_mode_var, values=["According to Video", "Custom Caption", "Off (No Captions)"], state="readonly", width=24)
+cap_mode_cb.pack(side="right")
+
+row_cust_cap = tk.Frame(frame_setup)
+tk.Label(row_cust_cap, text="Custom Caption:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+cust_cap_var = tk.StringVar(value="")
+tk.Entry(row_cust_cap, textvariable=cust_cap_var, width=26).pack(side="right")
+
+def on_cap_mode_change(event=None):
+    if cap_mode_var.get() == "Custom Caption":
+        row_cust_cap.pack(fill="x", pady=5, after=row_cap)
+    else:
+        row_cust_cap.pack_forget()
+
+cap_mode_cb.bind("<<ComboboxSelected>>", on_cap_mode_change)
+
+row_bg = tk.Frame(frame_setup)
+row_bg.pack(fill="x", pady=5)
+tk.Label(row_bg, text="BG Music Vol:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+bg_vol_var = tk.StringVar(value="6% (Default)")
+ttk.Combobox(row_bg, textvariable=bg_vol_var, values=["0% (Mute)", "4%", "6% (Default)", "10%", "15%"], state="readonly", width=24).pack(side="right")
+
 row_pro = tk.Frame(frame_setup)
 row_pro.pack(fill="x", pady=5)
 tk.Label(row_pro, text="Pro Extras:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
@@ -168,6 +194,18 @@ def start_clipping():
     if not trans_sfx_var.get(): extra_flags.append("no_trans")
     if tweet_var.get(): extra_flags.append("tweet_card")
     if cap_gen_var.get(): extra_flags.append("gen_captions")
+    cm = cap_mode_var.get()
+    if cm == "Off (No Captions)":
+        extra_flags.append("cap_mode:off")
+    elif cm == "Custom Caption":
+        extra_flags.append("cap_mode:custom")
+        if cust_cap_var.get().strip():
+            extra_flags.append("custom_cap:" + cust_cap_var.get().strip())
+    else:
+        extra_flags.append("cap_mode:video")
+    bg_pct = bg_vol_var.get().split("%")[0].strip()
+    if bg_pct.isdigit():
+        extra_flags.append(f"bg_vol:{bg_pct}")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
