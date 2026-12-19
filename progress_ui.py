@@ -157,9 +157,7 @@ row_pro.pack(fill="x", pady=5)
 tk.Label(row_pro, text="Pro Extras:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
 pro_box = tk.Frame(row_pro)
 pro_box.pack(side="left", fill="x", expand=True)
-tweet_var = tk.BooleanVar(value=True)
 cap_gen_var = tk.BooleanVar(value=True)
-tk.Checkbutton(pro_box, text="Comment-Bait Card", variable=tweet_var, font=("Helvetica", 11)).pack(side="left", padx=(0, 14))
 tk.Checkbutton(pro_box, text="Auto Caption & Hashtags", variable=cap_gen_var, font=("Helvetica", 11)).pack(side="left")
 
 def start_clipping():
@@ -192,7 +190,6 @@ def start_clipping():
     if hi_end_var.get(): extra_flags.append(f"hi_end:{end_sec_var.get().replace('s', '')}")
     if not meme_sfx_var.get(): extra_flags.append("no_meme")
     if not trans_sfx_var.get(): extra_flags.append("no_trans")
-    if tweet_var.get(): extra_flags.append("tweet_card")
     if cap_gen_var.get(): extra_flags.append("gen_captions")
     cm = cap_mode_var.get()
     if cm == "Off (No Captions)":
