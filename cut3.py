@@ -212,7 +212,7 @@ else:
             s_sec = max(0, ps_dl or 0)
             e_sec = min(duration, pe_dl) if (pe_dl is not None and pe_dl > s_sec + 10) else duration
             dl_offset = s_sec
-            sec_args = ["--download-sections", f"*{s_sec}-{e_sec}", "--force-keyframes-at-cuts"]
+            sec_args = ["--download-sections", f"*{s_sec}-{e_sec}", "--no-force-keyframes-at-cuts", "--socket-timeout", "15", "--retries", "3"]
             vid_id = f"{vid_id}_{s_sec}_{e_sec}"
             duration = max(10, e_sec - s_sec)
             if all_subs:

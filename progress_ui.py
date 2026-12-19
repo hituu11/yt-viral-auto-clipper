@@ -1,4 +1,4 @@
-import os, sys, subprocess
+import os, sys, subprocess, signal, glob
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -254,7 +254,9 @@ def start_clipping():
         extra_flags.append("platform:universal")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
-    proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)
+    kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT, **kw)
+    active_proc["p"] = proc
     state = {"shown": 5}
 
     def poll():
@@ -341,10 +343,45 @@ def start_clipping():
 
     root.after(200, poll)
 
+active_proc = {"p": None}
+
+def stop_and_reset():
+    p = active_proc.get("p")
+    if p and p.poll() is None:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+        except Exception:
+            try:
+                p.kill()
+            except Exception:
+                pass
+    if os.name == "nt":
+        for exe in ("ffmpeg.exe", "yt-dlp.exe"):
+            subprocess.run(["taskkill", "/F", "/IM", exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.run(["pkill", "-9", "-f", "cut3.py|yt-dlp|ffmpeg"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for pat in ("source_*", "*.part", "*.ytdl"):
+        for f in glob.glob(pat):
+            try:
+                os.remove(f)
+            except Exception:
+                pass
+    try:
+        open("progress.txt", "w").write("0|Ready")
+    except Exception:
+        pass
+    active_proc["p"] = None
+    bar["value"] = 0
+    lbl_status.config(text="Stopped & Reset (0%)")
+
 btn_row = tk.Frame(frame_setup)
 btn_row.pack(pady=(14, 0))
-tk.Button(btn_row, text="Cancel", width=10, command=root.destroy).pack(side="left", padx=8)
-tk.Button(btn_row, text="Start Clipping", width=14, command=start_clipping).pack(side="right", padx=8)
+tk.Button(btn_row, text="Close", width=8, command=root.destroy).pack(side="left", padx=5)
+tk.Button(btn_row, text="Stop / Reset", width=11, fg="#DC2626", command=stop_and_reset).pack(side="left", padx=5)
+tk.Button(btn_row, text="Start Clipping", width=13, command=start_clipping).pack(side="right", padx=5)
 
 tk.Label(frame_setup, text="by Hituu11", font=("Helvetica", 9, "italic"), fg="#FFE600").place(relx=1.0, rely=1.0, anchor="se")
 
