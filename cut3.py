@@ -51,6 +51,7 @@ def set_progress(pct, msg):
     except Exception:
         pass
 set_progress(5, "Starting clipper...")
+YTDLP_NET_ARGS = ["--socket-timeout", "15", "--retries", "5", "--fragment-retries", "5", "--retry-sleep", "2"]
 is_local = os.path.exists(os.path.expanduser(source_arg))
 
 
@@ -183,7 +184,7 @@ elif IS_LIVE:
     print(f"Capturing latest {live_mins} mins ({span}) from YouTube Live Stream...")
     vid_id = "live_" + str(int(time.time()))[-6:]
     src = f"source_{vid_id}.mp4"
-    subprocess.run(["yt-dlp", "--download-sections", span, "-f", "best[height<=720][ext=mp4]/best", "-o", src, source_arg], check=True)
+    subprocess.run(["yt-dlp", *YTDLP_NET_ARGS, "--download-sections", span, "-f", "best[height<=720][ext=mp4]/best", "-o", src, source_arg], check=True)
     dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", src], text=True).strip())
     duration = int(dur)
     all_subs = transcribe_local(src)
@@ -191,7 +192,7 @@ else:
     set_progress(15, "Fetching video info & captions...")
     print("1. Fetching YouTube video info & English captions...")
     try:
-        info = json.loads(subprocess.check_output(["yt-dlp", "-J", "--no-playlist", source_arg], text=True))
+        info = json.loads(subprocess.check_output(["yt-dlp", *YTDLP_NET_ARGS, "-J", "--no-playlist", source_arg], text=True))
     except Exception:
         vid_id = source_arg.split("v=")[-1].split("&")[0].split("/")[-1].split("?")[0]
         cand = "source.mp4" if os.path.exists("source.mp4") else f"source_{vid_id}.mp4"
@@ -199,7 +200,7 @@ else:
         info = {"id": vid_id, "duration": int(dur), "heatmap": []}
 
     vid_id, duration, heatmap = info.get("id", "unknown"), info.get("duration", 300), info.get("heatmap") or []
-    subprocess.run(["yt-dlp", "--skip-download", "--write-auto-subs", "--write-subs", "--sub-langs", "en.*", "--convert-subs", "srt", "--force-overwrites", "-o", "subs", source_arg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["yt-dlp", *YTDLP_NET_ARGS, "--skip-download", "--write-auto-subs", "--write-subs", "--sub-langs", "en.*", "--convert-subs", "srt", "--force-overwrites", "-o", "subs", source_arg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     srt_file = next((f for f in os.listdir(".") if f.startswith("subs") and f.endswith(".srt")), None)
     all_subs = parse_srt(srt_file)
 
@@ -226,7 +227,7 @@ else:
     if not os.path.exists(src):
         set_progress(30, "Downloading video section..." if sec_args else "Downloading source video...")
         print("2. Downloading video section..." if sec_args else "2. Downloading source video...")
-        subprocess.run(["yt-dlp", *sec_args, "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]", "-o", src, source_arg], check=True)
+        subprocess.run(["yt-dlp", *YTDLP_NET_ARGS, *sec_args, "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]", "-o", src, source_arg], check=True)
     if not all_subs:
         all_subs = transcribe_local(src)
 
@@ -307,36 +308,51 @@ def get_font(size, font_path=None):
         if os.path.exists(p): return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
-def make_hook(txt, idx, used):
-    all_forbidden = list(global_used_hooks.union(set(used)))[-25:]
-    angles = ["shocked disbelief", "curiosity cliffhanger", "bold challenge", "funny roast", "secret reveal"]
-    angle = angles[(idx + random.randint(0, 4)) % len(angles)]
+def get_ollama_model():
     try:
-        prompt = (
-            f"Write ONE specific, punchy viral Shorts top headline (4 to 6 words, ALL CAPS, NO emojis, NO quotes) "
-            f"in a {angle} style specifically about what happens in this transcript. "
-            f"NEVER reuse or resemble any of these: {all_forbidden}.\nTranscript: {txt[:650]}"
-        )
-        req = urllib.request.Request("http://localhost:11434/api/generate", data=json.dumps({"model": "qwen2.5:3b", "prompt": prompt, "stream": False}).encode(), headers={"Content-Type": "application/json"})
-        ans = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())["response"].strip().splitlines()[0]
-        clean = re.sub(r"[^A-Za-z0-9 ?!.-]", "", ans).strip().upper()
-        if 5 <= len(clean) <= 44 and clean not in global_used_hooks and clean not in used:
-            global_used_hooks.add(clean)
-            json.dump(list(global_used_hooks), open(HOOK_HISTORY_FILE, "w"))
-            return clean
-    except Exception:
-        pass
-    # Smart transcript-derived fallback (builds a unique topic hook from the actual spoken words)
-    words = [w.upper() for w in re.findall(r"[A-Za-z0-9']+", txt) if len(w) > 2]
-    if len(words) >= 5:
-        start_w = random.randint(0, max(0, min(len(words) - 4, 25)))
-        snippet = " ".join(words[start_w:start_w + 4])
-        candidate = f"{snippet}..."
-    else:
-        candidate = f"{random.choice(FALLBACK_PREFIXES)} #{random.randint(10, 99)}"
-    global_used_hooks.add(candidate)
-    json.dump(list(global_used_hooks), open(HOOK_HISTORY_FILE, "w"))
-    return candidate
+        req = urllib.request.urlopen("http://localhost:11434/api/tags", timeout=2)
+        models = [m["name"] for m in json.loads(req.read().decode()).get("models", [])]
+        for pref in ("qwen2.5:3b", "llama3.2:3b", "llama3.2:1b", "llama3.1:8b", "mistral", "gemma2:2b"):
+            for m in models:
+                if pref in m: return m
+        if models: return models[0]
+    except Exception: pass
+    return None
+
+OLLAMA_MODEL = get_ollama_model()
+
+def ollama_chat(prompt, timeout=14):
+    if not OLLAMA_MODEL: return ""
+    payload = {"model": OLLAMA_MODEL, "prompt": prompt, "stream": False, "options": {"temperature": 0.95, "top_p": 0.92, "repeat_penalty": 1.35, "seed": random.randint(1, 999999)}}
+    req = urllib.request.Request("http://localhost:11434/api/generate", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode())["response"].strip()
+
+def make_hook(txt, idx, used):
+    all_forbidden = list(global_used_hooks.union(set(used)))[-30:]
+    angles = ["Sharp Question", "Contrarian Take", "Shocked Disbelief", "Curiosity Cliffhanger", "Bold Claim", "Direct Takeaway", "Funny Roast", "Story Turning Point"]
+    angle = angles[(idx + random.randint(0, len(angles) - 1)) % len(angles)]
+    ans = ""
+    try:
+        prompt = f"Write ONE unique, punchy viral Shorts top headline (4 to 6 words, ALL CAPS, NO emojis, NO quotes, NO hashtags). Style: {angle}. BANNED: WAIT UNTIL, YOU WONT BELIEVE, NOBODY TALKS ABOUT, HERE IS WHY, SECRET TO. FORBIDDEN PAST HEADLINES: {all_forbidden}. Transcript: {txt[:700]}"
+        for line in ollama_chat(prompt, timeout=12).splitlines():
+            clean = re.sub(r"[^A-Za-z0-9 ?!.-]", "", line).strip().upper()
+            if 5 <= len(clean) <= 44 and clean not in global_used_hooks and clean not in used:
+                ans = clean; break
+    except Exception: pass
+    if not ans:
+        stop_w = {"THE","AND","THAT","THIS","WITH","FROM","HAVE","THEY","WHAT","WHEN","YOUR","JUST","LIKE","ABOUT","WOULD","THERE","THEIR","BEEN","WERE","INTO","SOME","THAN","THEM","ONLY","COME","OVER","ALSO","BACK","AFTER","EVEN","BECAUSE","THESE","MOST","VERY","MUCH","REALLY","GOING","KNOW","THINK","YEAH","RIGHT"}
+        kw = list(dict.fromkeys([w.upper() for w in re.findall(r"[A-Za-z0-9']+", txt) if len(w) > 3 and w.upper() not in stop_w]))
+        tpls = [lambda k: f"THE TRUTH ABOUT {k[0]} {k[1]}", lambda k: f"WHY {k[0]} CHANGES {k[1]}", lambda k: f"WHEN {k[0]} MEETS {k[1]}", lambda k: f"HOW {k[0]} ACTUALLY WORKS", lambda k: f"{k[0]} VS {k[1]} EXPLAINED", lambda k: f"STOP IGNORING {k[0]} {k[1]}"]
+        random.shuffle(tpls)
+        if len(kw) >= 2:
+            for t in tpls:
+                cand = t(kw)[:42]
+                if cand not in global_used_hooks and cand not in used: ans = cand; break
+        if not ans: ans = f"{random.choice(FALLBACK_PREFIXES)} #{random.randint(10, 99)}"
+    global_used_hooks.add(ans)
+    try: json.dump(list(global_used_hooks), open(HOOK_HISTORY_FILE, "w"))
+    except Exception: pass
+    return ans
 
 def match_reaction_sfx(subs, start, end, meme_files):
     names = [os.path.basename(f) for f in meme_files]
@@ -421,27 +437,31 @@ bg_tracks = [os.path.join("bg_music", f) for f in os.listdir("bg_music") if f.lo
 
 batch_id, used_hooks, used_sfx = int(time.time()) % 10000, [], []
 os.makedirs("tmp_png", exist_ok=True)
+CAP_HISTORY_FILE = "used_captions.json"
+global_used_caps = set(json.load(open(CAP_HISTORY_FILE))) if os.path.exists(CAP_HISTORY_FILE) else set()
+
 def build_social_caption(clip_txt, hook_title):
-    clean = " ".join(clip_txt.split())[:280]
+    clean = " ".join(clip_txt.split())[:350]
+    styles = ["Ask a debate question", "Bold one-line takeaway", "Relatable reaction", "Tease the punchline", "Key lesson in punchy words", "Witty commentary"]
     if clean:
         try:
-            prompt = f"Write ONE short viral TikTok/Reels/Shorts caption (max 12 words, 1 emoji) matching this transcript, followed by 5 relevant hashtags on the same line. Transcript: {clean}"
-            res = subprocess.check_output(["ollama", "run", "llama3.2:1b", prompt], text=True, timeout=12, stderr=subprocess.DEVNULL).strip()
-            lines = [l.strip() for l in res.splitlines() if l.strip()]
-            if lines:
-                return lines[-1][:180]
-        except Exception:
-            pass
+            prompt = f"Write ONE fresh TikTok/Reels/Shorts caption (max 14 words, 1 emoji) + 4 niche hashtags on same line (NO #fyp #viral #trending). Angle: {random.choice(styles)}. Avoid past captions: {list(global_used_caps)[-15:]}. Transcript: {clean}"
+            lines = [l.strip().strip(chr(34)) for l in ollama_chat(prompt, timeout=14).splitlines() if l.strip()]
+            if lines and lines[-1][:190] not in global_used_caps:
+                cand = lines[-1][:190]
+                global_used_caps.add(cand)
+                try: json.dump(list(global_used_caps), open(CAP_HISTORY_FILE, "w"))
+                except Exception: pass
+                return cand
+        except Exception: pass
     low = clean.lower()
-    tags = "#shorts #reels #tiktok #viral"
-    if any(w in low for w in ("cook", "food", "pizza", "steak", "eat", "kitchen")):
-        tags = "#food #cooking #viral #shorts #reels"
-    elif any(w in low for w in ("money", "business", "rich", "dollar", "million")):
-        tags = "#money #business #mindset #shorts #reels"
-    elif any(w in low for w in ("game", "stream", "win", "clutch", "play")):
-        tags = "#gaming #streamer #clips #shorts #tiktok"
-    base = hook_title.title() if hook_title else "Wait until you hear this part 😭"
-    return f"{base} 🔥 {tags}"
+    tags = "#food #cooking #foodie #shorts" if any(w in low for w in ("cook","food","pizza","steak","eat","kitchen")) else "#money #business #entrepreneur #shorts" if any(w in low for w in ("money","business","rich","dollar","million")) else "#gaming #streamer #highlights #shorts" if any(w in low for w in ("game","stream","win","clutch","play")) else "#shorts #reels #mindset #clips"
+    openers = [f"{hook_title.title()} — thoughts? 🤔", f"This perspective on {hook_title.lower()} hits hard 🎯", "Would you agree with this take? 👇", f"The real takeaway: {hook_title.lower()} 💡", "Could not have said it better 🔥"]
+    cand = f"{random.choice(openers)} {tags}"
+    global_used_caps.add(cand)
+    try: json.dump(list(global_used_caps), open(CAP_HISTORY_FILE, "w"))
+    except Exception: pass
+    return cand
 social_caps = []
 def detect_face_crop_x(video_path, start_sec, end_sec):
     try:
@@ -633,7 +653,7 @@ for i, c in enumerate(clips, 1):
     out = os.path.expanduser(f"~/Desktop/Viral_Clips/clip_{batch_id}_{i}_{th['name']}.mp4")
     set_progress(40 + int((i - 1) * (50 / max(1, len(clips)))), f"Rendering Clip {i}/{len(clips)} ({int(40 + (i - 1) * (50 / max(1, len(clips))))}%)...")
     if GEN_CAPTIONS:
-        sc = build_social_caption(clip_txt, "")
+        sc = build_social_caption(clip_txt, hook)
         social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     ff_base = ["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]"]
