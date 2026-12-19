@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("540x565")
+root.geometry("540x600")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -152,6 +152,12 @@ tk.Label(row_bg, text="BG Music Vol:", width=14, anchor="w", font=("Helvetica", 
 bg_vol_var = tk.StringVar(value="6% (Default)")
 ttk.Combobox(row_bg, textvariable=bg_vol_var, values=["0% (Mute)", "4%", "6% (Default)", "10%", "15%"], state="readonly", width=24).pack(side="right")
 
+row_plat = tk.Frame(frame_setup)
+row_plat.pack(fill="x", pady=5)
+tk.Label(row_plat, text="Export Quality:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+plat_var = tk.StringVar(value="Universal (All Apps - 14M)")
+ttk.Combobox(row_plat, textvariable=plat_var, values=["Universal (All Apps - 14M)", "Instagram & FB Reels (10M)", "YouTube Shorts Max (18M)"], state="readonly", width=24).pack(side="right")
+
 row_pro = tk.Frame(frame_setup)
 row_pro.pack(fill="x", pady=5)
 tk.Label(row_pro, text="Pro Extras:", width=12, anchor="w", font=("Helvetica", 12)).pack(side="left")
@@ -203,6 +209,13 @@ def start_clipping():
     bg_pct = bg_vol_var.get().split("%")[0].strip()
     if bg_pct.isdigit():
         extra_flags.append(f"bg_vol:{bg_pct}")
+    pv = plat_var.get()
+    if pv.startswith("Instagram"):
+        extra_flags.append("platform:ig_fb")
+    elif pv.startswith("YouTube"):
+        extra_flags.append("platform:yt_shorts")
+    else:
+        extra_flags.append("platform:universal")
     cmd = ["./venv/bin/python", "cut3.py", src, num_clips, target_sec, live_flag] + extra_flags
     log_f = open("run.log", "w")
     proc = subprocess.Popen(cmd, stdout=log_f, stderr=subprocess.STDOUT)

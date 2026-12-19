@@ -16,6 +16,7 @@ TWEET_CARD = False
 GEN_CAPTIONS = ("gen_captions" in sys.argv[1:])
 CAP_MODE = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("cap_mode:")), "video")
 CUSTOM_CAP = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("custom_cap:")), "")
+PLATFORM_PRESET = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("platform:")), "universal")
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -592,10 +593,17 @@ for i, c in enumerate(clips, 1):
         social_caps.append(f"Clip {i}: {sc}")
     print(f"3. Rendering Clip {i}/{len(clips)} [{th['name']}] | Cold-Open + Hook: '{hook}'...")
     ff_base = ["ffmpeg", "-y", "-err_detect", "ignore_err", "-max_error_rate", "1.0", *inputs, "-filter_complex", fc, "-map", f"[{last_v}]", "-map", "[a]"]
+    if PLATFORM_PRESET == "ig_fb":
+        v_br, v_max, v_buf, x_crf = "10M", "11M", "20M", "19"
+    elif PLATFORM_PRESET == "yt_shorts":
+        v_br, v_max, v_buf, x_crf = "18M", "20M", "36M", "17"
+    else:
+        v_br, v_max, v_buf, x_crf = "14M", "15M", "28M", "18"
+    color_gop = ["-g", "120", "-keyint_min", "120", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     try:
-        subprocess.run(ff_base + ["-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", "14M", "-maxrate", "16M", "-bufsize", "28M", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k", out], check=True)
+        subprocess.run(ff_base + ["-c:v", "h264_videotoolbox" if IS_MAC else "libx264", "-b:v", v_br, "-maxrate", v_max, "-bufsize", v_buf, "-profile:v", "high", "-level:v", "4.2", *color_gop, "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", out], check=True)
     except subprocess.CalledProcessError:
-        subprocess.run(ff_base + ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k", out], check=True)
+        subprocess.run(ff_base + ["-c:v", "libx264", "-preset", "medium", "-crf", x_crf, "-maxrate", v_max, "-bufsize", v_buf, "-profile:v", "high", "-level:v", "4.2", "-sc_threshold", "0", *color_gop, "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", out], check=True)
 
 import shutil
 for f in os.listdir("."):
