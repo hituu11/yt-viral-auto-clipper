@@ -106,9 +106,29 @@ rng_box = tk.Frame(row_rng)
 rng_box.pack(side="right")
 start_ts_var = tk.StringVar(value="")
 end_ts_var = tk.StringVar(value="")
-tk.Entry(rng_box, textvariable=start_ts_var, width=8, justify="center").pack(side="left")
-tk.Label(rng_box, text=" to ", font=("Helvetica", 11)).pack(side="left")
-tk.Entry(rng_box, textvariable=end_ts_var, width=8, justify="center").pack(side="left")
+def bind_auto_colon(entry_w, var):
+    def on_key(e):
+        if e.keysym in ("BackSpace", "Delete", "Left", "Right", "Tab"):
+            return
+        digits = "".join(ch for ch in var.get() if ch.isdigit())[:6]
+        if len(digits) <= 2:
+            fmt = digits
+        elif len(digits) <= 4:
+            fmt = f"{digits[:-2]}:{digits[-2:]}"
+        else:
+            fmt = f"{digits[:-4]}:{digits[-4:-2]}:{digits[-2:]}"
+        if var.get() != fmt:
+            var.set(fmt)
+            entry_w.icursor(tk.END)
+    entry_w.bind("<KeyRelease>", on_key)
+
+ent_st = tk.Entry(rng_box, textvariable=start_ts_var, width=9, justify="center")
+ent_st.pack(side="left")
+bind_auto_colon(ent_st, start_ts_var)
+tk.Label(rng_box, text=" : ", font=("Helvetica", 11, "bold")).pack(side="left")
+ent_en = tk.Entry(rng_box, textvariable=end_ts_var, width=9, justify="center")
+ent_en.pack(side="left")
+bind_auto_colon(ent_en, end_ts_var)
 tk.Label(rng_box, text=" (opt)", font=("Helvetica", 10), fg="#64748B").pack(side="left")
 
 row_hi = tk.Frame(frame_setup)
