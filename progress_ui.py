@@ -155,8 +155,8 @@ ttk.Combobox(row_bg, textvariable=bg_vol_var, values=["0% (Mute)", "4%", "6% (De
 row_plat = tk.Frame(frame_setup)
 row_plat.pack(fill="x", pady=5)
 tk.Label(row_plat, text="Export Quality:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
-plat_var = tk.StringVar(value="Universal (All Apps - 14M)")
-ttk.Combobox(row_plat, textvariable=plat_var, values=["Universal (All Apps - 14M)", "Instagram & FB Reels (10M)", "YouTube Shorts Max (18M)"], state="readonly", width=24).pack(side="right")
+plat_var = tk.StringVar(value="All Platforms (IG, YT, TikTok, FB)")
+ttk.Combobox(row_plat, textvariable=plat_var, values=["All Platforms (IG, YT, TikTok, FB)", "Instagram & FB Reels (10M)", "YouTube Shorts Max (18M)"], state="readonly", width=24).pack(side="right")
 
 row_pro = tk.Frame(frame_setup)
 row_pro.pack(fill="x", pady=5)
