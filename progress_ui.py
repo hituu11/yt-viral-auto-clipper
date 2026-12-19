@@ -6,7 +6,7 @@ os.chdir(os.path.expanduser("~/yt_clipper"))
 
 root = tk.Tk()
 root.title("YT Clip Auto Maker")
-root.geometry("540x600")
+root.geometry("540x635")
 root.resizable(False, False)
 root.attributes("-topmost", True)
 root.eval('tk::PlaceWindow . center')
@@ -98,6 +98,18 @@ def on_dur_change(event=None):
         row_cust.pack_forget()
 
 dur_cb.bind("<<ComboboxSelected>>", on_dur_change)
+
+row_rng = tk.Frame(frame_setup)
+row_rng.pack(fill="x", pady=5)
+tk.Label(row_rng, text="Time Range:", width=14, anchor="w", font=("Helvetica", 12)).pack(side="left")
+rng_box = tk.Frame(row_rng)
+rng_box.pack(side="right")
+start_ts_var = tk.StringVar(value="")
+end_ts_var = tk.StringVar(value="")
+tk.Entry(rng_box, textvariable=start_ts_var, width=8, justify="center").pack(side="left")
+tk.Label(rng_box, text=" to ", font=("Helvetica", 11)).pack(side="left")
+tk.Entry(rng_box, textvariable=end_ts_var, width=8, justify="center").pack(side="left")
+tk.Label(rng_box, text=" (opt)", font=("Helvetica", 10), fg="#64748B").pack(side="left")
 
 row_hi = tk.Frame(frame_setup)
 row_hi.pack(fill="x", pady=6)
@@ -193,6 +205,9 @@ def start_clipping():
     lbl_status.pack(pady=(4, 10))
 
     extra_flags = []
+    st_t, en_t = start_ts_var.get().strip(), end_ts_var.get().strip()
+    if st_t or en_t:
+        extra_flags.append(f"range:{st_t}-{en_t}")
     if hi_start_var.get(): extra_flags.append(f"hi_start:{start_sec_var.get().replace('s', '')}")
     if hi_end_var.get(): extra_flags.append(f"hi_end:{end_sec_var.get().replace('s', '')}")
     if not meme_sfx_var.get(): extra_flags.append("no_meme")

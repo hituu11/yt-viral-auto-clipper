@@ -17,6 +17,17 @@ GEN_CAPTIONS = ("gen_captions" in sys.argv[1:])
 CAP_MODE = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("cap_mode:")), "video")
 CUSTOM_CAP = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("custom_cap:")), "")
 PLATFORM_PRESET = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("platform:")), "universal")
+RANGE_ARG = next((x.split(":", 1)[1] for x in sys.argv[1:] if x.startswith("range:")), "")
+def parse_ts(val):
+    val = (val or "").strip()
+    if not val:
+        return None
+    parts = [float(x) for x in val.split(":") if x.strip()]
+    if len(parts) == 3:
+        return int(parts[0] * 3600 + parts[1] * 60 + parts[2])
+    if len(parts) == 2:
+        return int(parts[0] * 60 + parts[1])
+    return int(parts[0])
 START_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_start:")), 5.0)
 END_FX_SEC = next((float(x.split(":")[1]) for x in sys.argv[1:] if x.startswith("hi_end:")), 5.0)
 TARGET_DUR = next((int(x) for x in sys.argv[3:] if x.isdigit()), 45)
@@ -208,30 +219,45 @@ past_ranges = history.get(vid_id, [])
 def overlaps_past(start, end, buf=20):
     return any(not (end + buf < ps or start - buf > pe) for ps, pe in past_ranges)
 
+win_start, win_end = 0, duration
+if "-" in RANGE_ARG:
+    rs, re_str = RANGE_ARG.split("-", 1)
+    ps, pe = parse_ts(rs), parse_ts(re_str)
+    if ps is not None:
+        win_start = max(0, min(duration - 10, ps))
+    if pe is not None and pe > win_start + 10:
+        win_end = min(duration, pe)
+win_span = max(10, win_end - win_start)
+
 clips = []
-if heatmap:
-    for p in sorted(heatmap, key=lambda x: x.get("value", 0) * random.uniform(0.85, 1.15), reverse=True):
-        mid = int((p["start_time"] + p["end_time"]) / 2)
-        clen = random.randint(max(15, TARGET_DUR - 3), TARGET_DUR + 3)
-        s = max(0, mid - clen // 2); e = min(duration, s + clen)
-        if e - s >= 18 and not overlaps_past(s, e):
+if RANGE_ARG and CLIP_COUNT == 1 and win_span <= max(TARGET_DUR + 15, 25):
+    clips.append({"start": win_start, "end": win_end})
+else:
+    if heatmap:
+        for p in sorted(heatmap, key=lambda x: x.get("value", 0) * random.uniform(0.85, 1.15), reverse=True):
+            mid = int((p["start_time"] + p["end_time"]) / 2)
+            if mid < win_start or mid > win_end:
+                continue
+            clen = min(win_span, random.randint(max(10, TARGET_DUR - 3), TARGET_DUR + 3))
+            s = max(win_start, mid - clen // 2); e = min(win_end, s + clen)
+            if e - s >= 10 and not overlaps_past(s, e):
+                clips.append({"start": s, "end": e}); past_ranges.append([s, e])
+                if len(clips) == CLIP_COUNT: break
+
+    for _ in range(250):
+        if len(clips) == CLIP_COUNT: break
+        clen = min(win_span, random.randint(max(10, TARGET_DUR - 3), TARGET_DUR + 3))
+        s = random.randint(win_start, max(win_start, win_end - clen)); e = min(win_end, s + clen)
+        if e - s >= 10 and not overlaps_past(s, e):
             clips.append({"start": s, "end": e}); past_ranges.append([s, e])
-            if len(clips) == CLIP_COUNT: break
 
-for _ in range(250):
-    if len(clips) == CLIP_COUNT: break
-    clen = min(duration, random.randint(max(15, TARGET_DUR - 3), TARGET_DUR + 3))
-    s = random.randint(0, max(0, duration - clen)); e = min(duration, s + clen)
-    if e - s >= 15 and not overlaps_past(s, e):
-        clips.append({"start": s, "end": e}); past_ranges.append([s, e])
-
-if len(clips) < CLIP_COUNT:
-    clips, past_ranges = [], []
-    for _ in range(CLIP_COUNT):
-        clen = min(duration, random.randint(max(15, TARGET_DUR - 3), TARGET_DUR + 3))
-        st = random.randint(0, max(0, duration - clen))
-        clips.append({"start": st, "end": min(duration, st + clen)})
-        past_ranges.append([st, min(duration, st + clen)])
+    if len(clips) < CLIP_COUNT:
+        clips, past_ranges = [], []
+        for _ in range(CLIP_COUNT):
+            clen = min(win_span, random.randint(max(10, TARGET_DUR - 3), TARGET_DUR + 3))
+            st = random.randint(win_start, max(win_start, win_end - clen))
+            clips.append({"start": st, "end": min(win_end, st + clen)})
+            past_ranges.append([st, min(win_end, st + clen)])
 
 history[vid_id] = past_ranges
 json.dump(history, open(HISTORY_FILE, "w"), indent=2)
